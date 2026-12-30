@@ -40,7 +40,7 @@ export function addGoal(s, name, target) {
   if (!clean) throw new Error('Нужно название');
   const full = clean[0].toUpperCase() + clean.slice(1);
   const own = !TEMPLATES.includes(full);
-  if (own && ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих проектов может быть не больше ${OWN_LIMIT}`);
+  if (own && ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
   const art = OWN_PICTURES.find(a => !ownGoals(s).some(g => g.art === a)) || 'plan';
   const g = { id: s.nextId++, name: full, ...(own && { art }), target: money(target), balance: 0, status: 'active', planAmount: 0, planInterval: null };
   s.goals.push(g);
@@ -52,7 +52,7 @@ export function renameGoal(s, id, name) {
   if (!clean) throw new Error('Нужно название');
   const full = clean[0].toUpperCase() + clean.slice(1);
   if (TEMPLATES.includes(g.name) && !TEMPLATES.includes(full)) {
-    if (ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих проектов может быть не больше ${OWN_LIMIT}`);
+    if (ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
     g.art = OWN_PICTURES.find(a => !ownGoals(s).some(x => x.art === a)) || 'plan';
   }
   g.name = full;

@@ -85,9 +85,9 @@ const SCREENS = {
 
   newGoal: () => {
     const used = C.ownGoals(state).length;
-    return `${state.goals.length ? back('goals') : ''}${title('На что будем копить?', 'Назовите свой проект или выберите готовую цель.')}
-    <section class="own"><h2>Мой проект</h2><p class="sub">Занято ${used} из ${C.OWN_LIMIT}</p>
-    ${used < C.OWN_LIMIT ? form('goalName', 'Как называется проект?', 'Например, своя студия', 'Дальше', 'text') : '<p class="sub">Все пять мест заняты. Чтобы добавить новый, удалите один из проектов или выберите готовую цель.</p>'}</section>
+    return `${state.goals.length ? back('goals') : ''}${title('На что будем копить?', 'Напишите свою цель или выберите готовую.')}
+    <section class="own"><h2>Своя цель</h2><p class="sub">Своих целей ${used} из ${C.OWN_LIMIT}</p>
+    ${used < C.OWN_LIMIT ? form('goalName', 'Напишите свою цель', 'Например, ремонт кухни', 'Дальше', 'text') : '<p class="sub">Все пять мест заняты. Чтобы добавить новую, удалите одну из своих целей или выберите готовую.</p>'}</section>
     <h2>Готовые цели</h2><div class="tiles">${C.TEMPLATES.map(t => `<button type="button" data-act="template" data-arg="${t}">${icon({ name: t })}<span>${t}</span></button>`).join('')}</div>`;
   },
 
@@ -130,7 +130,7 @@ const SCREENS = {
     const inMonth = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][new Date().getMonth()];
     return `<header>${brand}<p class="sub">Уже отложено для себя</p><p class="total">${C.currency(total)}</p>${month ? `<p class="pill">+${C.currency(month)} в ${inMonth}</p>` : ''}</header>
     ${due ? `<section class="due"><p>${C.quip()}</p><p class="sub">Отложили себе? Если да — запишите взнос. Если нет — ничего страшного.</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Сегодня пропускаю', 'skip', 'text')}</section>` : ''}
-    <div class="head"><div><h2>Мои цели</h2><p class="sub">своих проектов ${C.ownGoals(state).length} из ${C.OWN_LIMIT}</p></div><button type="button" class="plus" data-act="go" data-arg="newGoal" aria-label="Добавить проект или цель">+</button></div>
+    <div class="head"><div><h2>Мои цели</h2><p class="sub">своих целей ${C.ownGoals(state).length} из ${C.OWN_LIMIT}</p></div><button type="button" class="plus" data-act="go" data-arg="newGoal" aria-label="Добавить проект или цель">+</button></div>
     ${state.goals.map(goalRow).join('')}
     ${C.activeGoals(state).length ? btn('+ Записать взнос', 'deposit', 'primary', '') : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
     ${calendar()}${tabs('goals')}`;
