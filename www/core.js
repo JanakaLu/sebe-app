@@ -19,7 +19,24 @@ export const PLAN_OPTIONS = [['500 ₽ в неделю', 50000, 'weekly'], ['1 0
 export const WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
 export const MONTH_DAYS = [1, 5, 10, 15, 20, 25];
 export const TIMES = ['09:00', '13:00', '19:30'];
-export const QUIPS = ['Маркетплейсы уже строят планы на ваши деньги. А вы?', 'Кофейня подождёт. Как там ваш капитал свободы?', 'Себе сегодня заплатили? Остальные и так умеют выставлять счета.', 'Небольшой взнос — тоже взнос. Особенно когда он настоящий.', 'Корзина на маркетплейсе полна надежд. А что с вашей целью?', 'Деньги любят счёт. А ваши накопления — ещё и регулярность.'];
+export const QUIPS = ['Себе сегодня заплатили? Остальные и так умеют выставлять счета.', 'Корзина на маркетплейсе полна надежд.'];
+// Те же мысли, что на карточках www/cards, по порядку.
+export const THOUGHTS = [
+  'Почему сначала мы платим всем остальным, а себе — если что-нибудь останется?',
+  'Кофе не враг бюджету. Но привычка «мне как обычно» тоже имеет цену.',
+  'Не ждите настроения. Привяжите взнос к событию, которое и так происходит.',
+  'Если не собирались покупать вещь, скидка не сэкономила 1 500 ₽.',
+  'Скучно — открыли маркетплейс. Что вы на самом деле искали?',
+  '300 ₽ в день — 109 500 ₽ в год. Просто повторение.',
+  'Не вспоминайте каждую трату. Посмотрите, сколько уже отложено.',
+  'Машину видно всем. Деньги, которые не потратили, почти никому.',
+  'Подписка списывает деньги каждый месяц. Вы все еще смотрите этот сериал?',
+  'Часть будущего повышения можно заранее направить в накопления.',
+  'Если не видеть старую цену, вещь за 3 500 ₽ все еще нужна?',
+  'Кэшбэк вернулся. Обязательно ли ему сразу становиться новой покупкой?',
+  'Отпуск, обучение, свой проект. Что из этого вы выберете для себя?',
+  'Мы не отменяли удовольствия. Что из этих 14 дней вы продолжите?',
+];
 export const DISCLAIMER = 'Приложение не даёт инвестиционных рекомендаций и не советует, куда вкладывать деньги. Это помощник для привычки откладывать.';
 const MONTHS_TO = ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю'];
 export const MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -32,7 +49,7 @@ export function asKopecks(text) {
   const n = Number(r) * 100 + Number(c.padEnd(2, '0'));
   return n > 0 && n <= MAX ? n : 0;
 }
-export const currency = k => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(k / 100) + ' ₽';
+export const currency = k => new Intl.NumberFormat('ru-RU', { minimumFractionDigits: k % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(k / 100) + ' ₽';
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNum = s => Date.parse(s + 'T00:00:00Z') / DAY;
 export const percent = g => Math.min(100, Math.floor(g.balance * 100 / g.target));
@@ -193,7 +210,7 @@ export function calendarFile(r, now = new Date()) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const one = r.freq === 'monthly' ? { ...r, days: [r.days[i]] } : r;
     while (!reminderDay(one, d)) d.setDate(d.getDate() + 1);
-    return ['BEGIN:VEVENT', `UID:sebe-${stamp}-${i}@snachala-sebe`, `DTSTAMP:${stamp}T000000Z`, `DTSTART:${dayOf(d).replaceAll('-', '')}T${h}${m}00`, 'DURATION:PT10M', `RRULE:${rule}`, 'SUMMARY:Сначала себе: отложили себе?', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Отложили себе?', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+    return ['BEGIN:VEVENT', `UID:sebe-${stamp}-${i}@snachala-sebe`, `DTSTAMP:${stamp}T000000Z`, `DTSTART:${dayOf(d).replaceAll('-', '')}T${h}${m}00`, 'DURATION:PT10M', `RRULE:${rule}`, 'SUMMARY:Сначала себе', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Сначала себе', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
   });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Snachala sebe//RU', ...events, 'END:VCALENDAR', ''].join('\r\n');
 }

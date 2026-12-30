@@ -26,7 +26,7 @@ function syncNotifications() {
     let { display } = await api.checkPermissions();
     if (display !== 'granted') ({ display } = await api.requestPermissions());
     if (display !== 'granted') return;
-    await api.schedule({ notifications: dates.map((at, i) => ({ id: i + 1, title: 'Отложили себе?', body: C.quip(at), schedule: { at, allowWhileIdle: true } })) });
+    await api.schedule({ notifications: dates.map((at, i) => ({ id: i + 1, title: 'Сначала себе', body: C.quip(at), schedule: { at, allowWhileIdle: true } })) });
   }).catch(e => console.warn('notifications', e));
 }
 const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -67,13 +67,16 @@ function calendar(now = new Date()) {
   return `<section class="cal"><h2>${month[0].toUpperCase() + month.slice(1)} ${y}</h2><div class="week">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(x => `<b>${x}</b>`).join('')}</div><div class="days">${cells}</div></section>`;
 }
 
+// В браузере телефон напомнит только через свой календарь — говорим об этом сразу.
+const calendarPrompt = () => `<section class="summary"><p class="name">Напоминания: ${C.scheduleText(state.reminder)}</p>${native ? '' : `<p class="sub">Чтобы телефон напомнил вам, добавьте событие в календарь. Если позже измените график, удалите прежнее событие.</p>${btn('Добавить в календарь', 'ics', 'primary')}`}</section>`;
+
 const SCREENS = {
   welcome: () => `<div class="welcome"><h1 class="hero">Сначала<br>себе.</h1>
-    <p class="lead">Цель, взнос и сколько осталось. Всё просто.</p>
-    <ol class="how"><li>Назовите, на что копите.</li><li>Переведите деньги себе — на отдельный счёт или в копилку.</li><li>Отметьте взнос здесь.</li></ol>
+    <p class="lead">На что вам давно хочется отложить?</p>
+    <p>Вы переводите деньги себе сами. Здесь можно записывать взносы и видеть, сколько осталось.</p>
     <div class="grow"></div>
     <p class="note">Банк и данные карты не нужны. Цели и взносы хранятся только на этом устройстве. ${C.DISCLAIMER}</p>
-    ${btn('Начать', 'start')}${btn('У меня уже есть цели в боте', 'go', 'text', 'bot')}</div>`,
+    ${btn('Выбрать цель', 'start')}${btn('У меня уже есть цели в боте', 'go', 'text', 'bot')}</div>`,
 
   newGoal: () => {
     const used = C.ownGoals(state).length;
@@ -95,13 +98,13 @@ const SCREENS = {
   reminder: () => {
     const r = view.draft;
     const opt = (k, v, label, on) => `<button type="button" class="btn chip ${on ? 'on' : ''}" data-act="draft" data-arg="${k}:${v}" aria-pressed="${on}">${label}</button>`;
-    return `${view.onboarding ? '' : back('settings')}${title('Когда напоминать?', view.onboarding ? 'Время — по часам вашего телефона.' : (state.reminder ? 'Сейчас: ' + C.scheduleText(state.reminder) + '.' : 'Сейчас выключены.'))}
+    return `${view.onboarding ? '' : back('settings')}${title('Когда напоминать?', view.onboarding ? native ? 'Время — по часам вашего телефона.' : 'Время — по часам вашего телефона. Напоминать будет календарь: событие добавите на следующем шаге.' : (state.reminder ? 'Сейчас: ' + C.scheduleText(state.reminder) + '.' : 'Сейчас выключены.'))}
     <div class="chips">${opt('freq', 'daily', 'Каждый день', r.freq === 'daily')}${opt('freq', 'weekly', 'Раз в неделю', r.freq === 'weekly')}${opt('freq', 'monthly', 'Раз в месяц', r.freq === 'monthly')}</div>
     ${r.freq === 'weekly' ? `<h2>День недели</h2><div class="chips">${C.WEEKDAYS.map((d, i) => opt('weekday', i + 1, d, r.weekday === i + 1)).join('')}</div>` : ''}
     <form data-form="reminder">
     ${r.freq === 'monthly' ? `<label>Числа месяца — можно несколько, аванс и зарплата<input name="days" value="${esc(r.daysText)}" placeholder="5 и 20" required></label>` : ''}
     <label>Время<input type="time" name="time" value="${r.time}" required></label>
-    <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Напоминать</button></form>
+    <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Сохранить расписание</button></form>
     ${btn(view.onboarding ? 'Не напоминать' : 'Выключить напоминания', 'noReminder', 'text')}`;
   },
 
@@ -109,9 +112,12 @@ const SCREENS = {
     const g = C.goalById(state, view.id);
     return `${title('Цель создана', C.projection(g) || 'Без жёсткого графика — тоже ок. После первых взносов посчитаю, когда вы дойдёте до цели.')}
     ${goalCard(g)}
-    <p class="note">${state.reminder ? 'Напомним ' + C.scheduleText(state.reminder) + '. ' : ''}Совет, который работает лучше любых напоминаний: настройте в своём банке автоперевод на отдельный счёт в день зарплаты. Тогда «сначала себе» будет происходить само.</p>
+    ${state.reminder ? calendarPrompt() : ''}
+    <p class="note">Совет, который работает лучше любых напоминаний: настройте в своём банке автоперевод на отдельный счёт в день зарплаты. Тогда «сначала себе» будет происходить само.</p>
     <p class="sub">Уже отложили сегодня?</p>${btn('Записать первый взнос', 'deposit', 'primary', g.id)}${btn('Позже', 'go', 'text', 'goals')}`;
   },
+
+  reminderSaved: () => `${back('settings')}${title('Расписание сохранено')}${calendarPrompt()}${btn('Готово', 'go', 'text', 'settings')}`,
 
   goals: () => {
     const total = state.goals.reduce((a, g) => a + g.balance, 0);
@@ -121,10 +127,11 @@ const SCREENS = {
     const month = state.deposits.filter(d => d.day.startsWith(ym)).reduce((a, d) => a + d.amount, 0);
     const inMonth = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][new Date().getMonth()];
     return `<header>${brand}<p class="sub">Уже отложено для себя</p><p class="total">${C.currency(total)}</p>${month ? `<p class="pill">+${C.currency(month)} в ${inMonth}</p>` : ''}</header>
-    ${due ? `<section class="due"><p>${C.quip()}</p><p class="sub">Отложили себе? Если да — запишите взнос. Если нет — ничего страшного.</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Сегодня пропускаю', 'skip', 'text')}</section>` : ''}
+    ${due ? `<section class="due"><p>Сегодня вы хотели отложить деньги. Удобно сейчас?</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Пропустить', 'skip', 'text')}</section>` : ''}
+    <button type="button" class="thought" data-act="go" data-arg="card"><span>Мысль дня</span>${C.THOUGHTS[Number(card()) - 1]}</button>
     <div class="head"><div><h2>Мои цели</h2><p class="sub">своих целей ${C.ownGoals(state).length} из ${C.OWN_LIMIT}</p></div><button type="button" class="plus" data-act="go" data-arg="newGoal" aria-label="Добавить проект или цель">+</button></div>
     ${state.goals.map(goalRow).join('')}
-    ${C.activeGoals(state).length ? btn('+ Записать взнос', 'deposit', 'primary', '') : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
+    ${C.activeGoals(state).length ? (due ? '' : btn('+ Записать взнос', 'deposit', 'primary', '')) : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
     ${calendar()}${tabs('goals')}`;
   },
 
@@ -132,22 +139,22 @@ const SCREENS = {
 
   amount: () => {
     const g = C.goalById(state, view.id);
-    return `${back('goals')}${title('Сколько вы перевели себе?', `Взнос в цель <b>${esc(g.name)}</b>`)}
+    return `${back('goals')}${title('Сколько отложили?', `Цель: <b>${esc(g.name)}</b>`)}
     ${g.planAmount ? btn(`${C.currency(g.planAmount)} — по плану`, 'confirm', 'secondary', g.planAmount) : ''}
     ${form('amount', 'Сумма, ₽', '300', 'Дальше')}${btn('Позже', 'go', 'text', 'goals')}`;
   },
 
   confirm: () => {
     const g = C.goalById(state, view.id);
-    return `${title(`Записать ${C.currency(view.amount)}?`, `Цель: <b>${esc(g.name)}</b><br>Подтвердите, если уже перевели деньги себе.`)}
-    ${btn('Подтвердить взнос', 'save')}${btn('Изменить сумму', 'deposit', 'secondary', g.id)}${btn('Позже', 'go', 'text', 'goals')}`;
+    return `${title(`Записать ${C.currency(view.amount)}?`, `Цель: <b>${esc(g.name)}</b><br>Дата: сегодня`)}
+    ${btn('Записать', 'save')}${btn('Изменить', 'deposit', 'secondary', g.id)}${btn('Отмена', 'go', 'text', 'goals')}`;
   },
 
   done: () => {
     const g = C.goalById(state, view.id);
-    return `${title(`Ещё ${C.currency(view.amount)} отправились вам`, 'а не кому-нибудь другому.')}
-    <p class="cheer">${g.status === 'completed' ? 'Цель достигнута. Поздравляю!' : view.milestone || 'Маркетплейсы переживут.'}</p>
-    ${goalCard(g)}${btn('Готово', 'go', 'primary', 'goals')}${btn('Отменить последний взнос', 'undo', 'text')}`;
+    return `${title('Взнос записан', `${C.currency(view.amount)} на цель <b>${esc(g.name)}</b>`)}
+    ${g.status === 'completed' || view.milestone ? `<p class="cheer">${g.status === 'completed' ? 'Цель достигнута. Поздравляю!' : view.milestone}</p>` : ''}
+    ${goalCard(g)}${btn('Готово', 'go', 'primary', 'goals')}${btn('Отменить этот взнос', 'undo', 'text')}`;
   },
 
   goal: () => {
@@ -197,12 +204,11 @@ const SCREENS = {
   settings: () => `${title('Настройки')}
     ${btn(`Напоминания: ${state.reminder ? C.scheduleText(state.reminder) : 'выключены'}`, 'editReminder', 'row')}
     ${native ? '' : (state.reminder ? btn('Добавить напоминание в календарь телефона', 'ics', 'row') : '') + '<p class="note">Пока приложение открывается через браузер, оно не может само присылать уведомления, когда закрыто. Событие в календаре телефона это заменяет. Если изменили расписание, удалите старые события и добавьте заново.</p>'}
-    ${btn('Мысль дня', 'go', 'row', 'card')}
     ${native ? '' : btn('Как установить на телефон', 'go', 'row', 'install')}
     ${btn('Как пользоваться', 'go', 'row', 'help')}
     ${btn('Мои данные', 'go', 'row', 'data')}${tabs('settings')}`,
 
-  card: () => `${back('settings')}<img class="card" src="cards/${card()}.jpg" alt="Мысль дня ${Number(card())} из 14">`,
+  card: () => `${back('goals')}<img class="card" src="cards/${card()}.jpg" alt="Мысль дня ${Number(card())} из 14">`,
 
   install: () => `${back('settings')}${title('Как установить', 'Значок появится на экране телефона, как у обычного приложения.')}
     <h2>iPhone</h2><ol class="how"><li><span>Откройте приложение в браузере <b>Safari</b></span></li><li><span>Нажмите кнопку <b>Поделиться</b> ${svg('<path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/>')}</span></li><li><span>Выберите <b>На экран Домой</b></span></li></ol>
@@ -339,7 +345,7 @@ const FORMS = {
   },
   amount: v => {
     const a = C.asKopecks(v);
-    if (!a) return fail('Введите положительную сумму в рублях. Например, 300 или 300,50.');
+    if (!a) return fail('Введите сумму больше нуля. Например, 300 или 300,50.');
     go('confirm', { id: view.id, amount: a });
   },
   plan: (v, f) => {
@@ -353,7 +359,7 @@ const FORMS = {
     if (r.freq === 'weekly') r.weekday = d.weekday;
     if (r.freq === 'monthly') { r.days = C.parseMonthDays(f.days.value); if (!r.days) return fail('Напишите число от 1 до 31. Можно несколько, например: 5 и 20'); }
     state.reminder = r; save();
-    view.onboarding ? go('ready', { id: view.id }) : go('settings');
+    view.onboarding ? go('ready', { id: view.id }) : go(native ? 'settings' : 'reminderSaved');
   },
 };
 

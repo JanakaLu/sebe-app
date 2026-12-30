@@ -52,7 +52,7 @@ test('расчёты совпадают с ботом', { skip: !process.env.BOT
     const g = { target: 1_000_000, balance, planAmount: amount, planInterval: freq };
     assert.equal(C.projection(g, now), bot.projection(g, amount, freq, now));
     assert.equal(C.forecast(g, amount, now), bot.forecastText(g, amount, now));
-    assert.equal(C.currency(amount + 50), bot.currency(amount + 50));
+    assert.equal(C.currency(amount), bot.currency(amount));
   }
 });
 
@@ -87,6 +87,11 @@ test('перенос из бота: настоящее сообщение «Вс
   const again = C.mergeBot(state, bot);
   assert.equal(again.added.length, 0); assert.equal(again.state.deposits.length, 2);
   assert.throws(() => C.parseBot('привет'), /Не вижу целей/);
+});
+
+test('копейки всегда двумя знаками', () => {
+  assert.match(C.currency(1250050), /,50 ₽$/);
+  assert.doesNotMatch(C.currency(1250000), /,/);
 });
 
 test('суммы при вводе разбиваются по тысячам', () => {
