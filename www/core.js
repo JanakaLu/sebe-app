@@ -206,7 +206,7 @@ export function parseBackup(text) {
     && s.goals.every(g => int(g.id) && typeof g.name === 'string' && g.name && g.name.length <= 60 && int(g.target) && g.target > 0 && int(g.balance) && int(g.planAmount) && ['active', 'completed'].includes(g.status) && [null, 'weekly', 'monthly', 'anytime'].includes(g.planInterval))
     && s.deposits.every(d => int(d.id) && int(d.amount) && d.amount > 0 && /^\d{4}-\d\d-\d\d$/.test(d.day) && s.goals.some(g => g.id === d.goalId))
     && (s.reminder === null || (/^([01]\d|2[0-3]):[0-5]\d$/.test(s.reminder.time) && (s.reminder.freq === 'daily' || (s.reminder.freq === 'weekly' && s.reminder.weekday >= 1 && s.reminder.weekday <= 7) || (s.reminder.freq === 'monthly' && Array.isArray(s.reminder.days) && parseMonthDays(s.reminder.days.join(' '))))));
-  if (!ok) throw new Error('Это не файл копии «Сначала себе»');
+  if (!ok) throw new Error('Это не файл копии приложения');
   return { ...emptyState(), ...s };
 }
 
@@ -251,7 +251,7 @@ export function parseBot(text) {
       else { const weekday = WEEKDAYS.findIndex(d => t.toLowerCase().includes(d.toLowerCase())) + 1; if (weekday) reminder = { freq: 'weekly', weekday, time: at }; }
     }
   }
-  if (!goals.length) throw new Error('Не вижу целей. Скопируйте из бота всё сообщение «Всё, что хранится о вас».');
+  if (!goals.length) throw new Error('Не вижу целей. Скопируйте из бота всё сообщение целиком.');
   return { goals, deposits, reminder, cut: /…$|последние \d+ из \d+/m.test(text) };
 }
 

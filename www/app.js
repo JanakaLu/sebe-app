@@ -83,7 +83,7 @@ const SCREENS = {
     <h2>Готовые цели</h2><div class="tiles">${C.TEMPLATES.map(t => `<button type="button" data-act="template" data-arg="${t}">${icon({ name: t })}<span>${t}</span></button>`).join('')}</div>`;
   },
 
-  target: () => `${back('newGoal')}${title(`Сколько нужно накопить?`, `«${esc(view.goalName)}»${view.goalName === 'Подушка безопасности' ? '. Подсказка: подушка — это ваши обязательные расходы за 3 месяца: жильё, еда, транспорт, кредиты, связь.' : ''}`)}
+  target: () => `${back('newGoal')}${title(`Сколько нужно накопить?`, `<b>${esc(view.goalName)}</b>${view.goalName === 'Подушка безопасности' ? '<br>Подсказка: подушка — это ваши обязательные расходы за 3 месяца: жильё, еда, транспорт, кредиты, связь.' : ''}`)}
     ${form('target', 'Сумма цели, ₽', '50 000', 'Создать цель')}`,
 
   plan: () => `${view.edit ? back('goal', view.id) : ''}${title('Сколько вам удобно откладывать?', 'Даже небольшая сумма работает, если откладывать регулярно.')}
@@ -132,14 +132,14 @@ const SCREENS = {
 
   amount: () => {
     const g = C.goalById(state, view.id);
-    return `${back('goals')}${title('Сколько вы перевели себе?', `Взнос в «${esc(g.name)}».`)}
+    return `${back('goals')}${title('Сколько вы перевели себе?', `Взнос в цель <b>${esc(g.name)}</b>`)}
     ${g.planAmount ? btn(`${C.currency(g.planAmount)} — по плану`, 'confirm', 'secondary', g.planAmount) : ''}
     ${form('amount', 'Сумма, ₽', '300', 'Дальше')}${btn('Позже', 'go', 'text', 'goals')}`;
   },
 
   confirm: () => {
     const g = C.goalById(state, view.id);
-    return `${title(`Записать ${C.currency(view.amount)}?`, `В цель «${esc(g.name)}». Подтвердите, если уже перевели деньги себе.`)}
+    return `${title(`Записать ${C.currency(view.amount)}?`, `Цель: <b>${esc(g.name)}</b><br>Подтвердите, если уже перевели деньги себе.`)}
     ${btn('Подтвердить взнос', 'save')}${btn('Изменить сумму', 'deposit', 'secondary', g.id)}${btn('Позже', 'go', 'text', 'goals')}`;
   },
 
@@ -171,12 +171,12 @@ const SCREENS = {
 
   editTarget: () => {
     const g = C.goalById(state, view.id);
-    return `${back('goal', g.id)}${title('Новая сумма цели', `Сейчас «${esc(g.name)}» — ${C.currency(g.target)}.`)}${form('editTarget', 'Сумма, ₽', '50 000', 'Сохранить')}`;
+    return `${back('goal', g.id)}${title('Новая сумма цели', `<b>${esc(g.name)}</b><br>Сейчас ${C.currency(g.target)}`)}${form('editTarget', 'Сумма, ₽', '50 000', 'Сохранить')}`;
   },
 
   deleteGoal: () => {
     const g = C.goalById(state, view.id);
-    return `${title('Удалить цель?', `«${esc(g.name)}» и все её взносы (${C.currency(g.balance)}). Это нельзя отменить. Сами деньги остаются у вас — удалится только запись в приложении.`)}
+    return `${title('Удалить цель?', `<b>${esc(g.name)}</b><br>Удалятся цель и все её взносы (${C.currency(g.balance)}). Это нельзя отменить. Сами деньги остаются у вас — удалится только запись в приложении.`)}
     ${btn('Да, удалить цель', 'doDeleteGoal', 'danger', g.id)}${btn('Оставить', 'open', 'primary', g.id)}`;
   },
 
@@ -204,10 +204,10 @@ const SCREENS = {
 
   card: () => `${back('settings')}<img class="card" src="cards/${card()}.jpg" alt="Мысль дня ${Number(card())} из 14">`,
 
-  install: () => `${back('settings')}${title('Как установить')}
-    <h2>iPhone</h2><p>Откройте адрес приложения в Safari, нажмите «Поделиться», затем «На экран „Домой“».</p>
-    <h2>Android</h2><p>Откройте адрес в Chrome, нажмите меню с тремя точками, затем «Установить приложение» или «Добавить на главный экран».</p>
-    <p class="note">Данные остаются на устройстве. Время от времени сохраняйте копию в разделе «Мои данные».</p>`,
+  install: () => `${back('settings')}${title('Как установить', 'Значок появится на экране телефона, как у обычного приложения.')}
+    <h2>iPhone</h2><ol class="how"><li><span>Откройте приложение в браузере <b>Safari</b></span></li><li><span>Нажмите кнопку <b>Поделиться</b> ${svg('<path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/>')}</span></li><li><span>Выберите <b>На экран Домой</b></span></li></ol>
+    <h2>Android</h2><ol class="how"><li><span>Откройте приложение в браузере <b>Chrome</b></span></li><li><span>Нажмите меню <b>⋮</b></span></li><li><span>Выберите <b>Установить приложение</b></span></li></ol>
+    <p class="note">Данные остаются на устройстве. Время от времени сохраняйте копию в разделе <b>Мои данные</b>.</p>`,
 
   help: () => `${back('settings')}${title('Как пользоваться')}
     <p><b>Записать взнос</b> — перевели деньги себе, отметьте здесь. Ошиблись — в тот же день отмените последний взнос.</p>
@@ -223,7 +223,7 @@ const SCREENS = {
     ${btn('Удалить мои данные', 'go', 'danger', 'wipe')}`,
 
   bot: () => `${back(state.goals.length ? 'data' : 'welcome')}${title('Перенести из бота')}
-    <ol class="how"><li>В боте отправьте /mydata.</li><li>Нажмите «📤 Показать всё, что хранится».</li><li>Скопируйте это сообщение целиком и вставьте сюда.</li></ol>
+    <ol class="how"><li><span>В боте отправьте <b>/mydata</b></span></li><li><span>Нажмите <b>📤 Показать всё, что хранится</b></span></li><li>Скопируйте это сообщение целиком и вставьте сюда</li></ol>
     <form data-form="bot"><label>Сообщение из бота<textarea name="v" rows="8" required></textarea></label>
     <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Проверить</button></form>`,
 
@@ -351,7 +351,7 @@ const FORMS = {
     const d = view.draft, r = { freq: d.freq, time: f.time.value };
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)) return fail('Выберите время.');
     if (r.freq === 'weekly') r.weekday = d.weekday;
-    if (r.freq === 'monthly') { r.days = C.parseMonthDays(f.days.value); if (!r.days) return fail('Напишите число от 1 до 31. Можно несколько: «5 и 20».'); }
+    if (r.freq === 'monthly') { r.days = C.parseMonthDays(f.days.value); if (!r.days) return fail('Напишите число от 1 до 31. Можно несколько, например: 5 и 20'); }
     state.reminder = r; save();
     view.onboarding ? go('ready', { id: view.id }) : go('settings');
   },
