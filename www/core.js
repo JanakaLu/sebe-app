@@ -216,3 +216,57 @@ export function upcoming(s, now = new Date(), count = 60) {
   }
   return out;
 }
+
+// Перенос из бота: разбираем сообщение «📤 Всё, что хранится о вас», скопированное из Telegram.
+export function parseBot(text) {
+  const lines = String(text).split('\n').map(x => x.trim());
+  const kop = x => /^\s*0\s*$/.test(x) ? 0 : asKopecks(x.replace(/\s/g, ''));
+  const goals = [], deposits = [];
+  let reminder = null;
+  for (let i = 0; i < lines.length; i++) {
+    let m;
+    if ((m = lines[i].match(/^•\s*(.+):\s*([\d\s.,]+)₽\s+из\s+([\d\s.,]+)₽\s*(✓)?$/))) {
+      const name = m[1].trim().slice(0, 60), target = kop(m[3]);
+      if (!target) continue;
+      const g = { name, balance: kop(m[2]), target, status: m[4] ? 'completed' : 'active', planAmount: 0, planInterval: null };
+      const plan = (lines[i + 1] || '').match(/^План:\s*(?:(без графика)|([\d\s.,]+)₽ (в неделю|в месяц))/);
+      if (plan?.[1]) g.planInterval = 'anytime';
+      else if (plan && kop(plan[2])) { g.planAmount = kop(plan[2]); g.planInterval = plan[3] === 'в неделю' ? 'weekly' : 'monthly'; }
+      goals.push(g);
+    } else if ((m = lines[i].match(/^•\s*(\d\d)\.(\d\d)\.(\d{4})\s*—\s*([\d\s.,]+)₽\s*(?:\((.+)\))?$/))) {
+      const amount = kop(m[4]);
+      if (amount && m[5]) deposits.push({ day: `${m[3]}-${m[2]}-${m[1]}`, amount, goal: m[5].trim().slice(0, 60) });
+    } else if ((m = lines[i].match(/^Напоминания:\s*(.+)$/))) {
+      const t = m[1], time = t.match(/в ([01]\d|2[0-3]):([0-5]\d)$/);
+      if (!time) continue;
+      const at = `${time[1]}:${time[2]}`, month = t.match(/раз в месяц,\s*(.+?) числа/);
+      if (t.startsWith('каждый день')) reminder = { freq: 'daily', time: at };
+      else if (month) { const days = parseMonthDays(month[1]); if (days) reminder = { freq: 'monthly', days, time: at }; }
+      else { const weekday = WEEKDAYS.findIndex(d => t.toLowerCase().includes(d.toLowerCase())) + 1; if (weekday) reminder = { freq: 'weekly', weekday, time: at }; }
+    }
+  }
+  if (!goals.length) throw new Error('Не вижу целей. Скопируйте из бота всё сообщение «Всё, что хранится о вас».');
+  return { goals, deposits, reminder, cut: /…$|последние \d+ из \d+/m.test(text) };
+}
+
+// Добавляет к тому, что уже есть: цели с такими же названиями не трогаем, своих — не больше пяти.
+export function mergeBot(s, bot) {
+  const next = structuredClone(s), added = [], same = [], over = [], ids = new Map();
+  const low = x => x.toLowerCase();
+  for (const b of bot.goals) {
+    if (next.goals.some(g => low(g.name) === low(b.name))) { same.push(b.name); continue; }
+    let g;
+    try { g = addGoal(next, b.name, b.target); } catch { over.push(b.name); continue; }
+    Object.assign(g, { balance: b.balance, status: b.status, planAmount: b.planAmount, planInterval: b.planInterval });
+    ids.set(low(b.name), g.id); added.push(g);
+  }
+  // В сообщении новые взносы идут первыми, в приложении — последними.
+  for (const d of [...bot.deposits].reverse()) {
+    const goalId = ids.get(low(d.goal));
+    if (goalId) next.deposits.push({ id: next.nextId++, goalId, amount: d.amount, day: d.day });
+  }
+  next.deposits.sort((a, b) => a.day.localeCompare(b.day));
+  next.reminder ||= bot.reminder;
+  next.started = true;
+  return { state: next, added, same, over };
+}

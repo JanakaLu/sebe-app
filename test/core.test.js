@@ -74,3 +74,16 @@ test('не больше пяти своих проектов, у каждого 
   assert.throws(() => C.renameGoal(s, g.id, 'Шестой'), /не больше 5/);
   C.renameGoal(s, 1, 'моя студия'); assert.equal(s.goals[0].name, 'Моя студия');
 });
+
+test('перенос из бота: настоящее сообщение «Всё, что хранится»', () => {
+  const bot = C.parseBot(readFileSync(new URL('./bot-export.txt', import.meta.url), 'utf8'));
+  const { state, added } = C.mergeBot(C.emptyState(), bot);
+  assert.deepEqual(added.map(g => [g.name, g.balance, g.target, g.planAmount, g.planInterval]),
+    [['Ремонт кухни', 1250050, 15000000, 100000, 'weekly'], ['Отпуск', 300000, 6000000, 0, 'anytime']]);
+  assert.deepEqual(state.deposits.map(d => d.amount).sort((a, b) => a - b), [300000, 1250050]);
+  assert.deepEqual(state.reminder, { freq: 'weekly', weekday: 7, time: '19:30' });
+  assert.equal(C.parseBackup(JSON.stringify({ data: state })).goals.length, 2);
+  const again = C.mergeBot(state, bot);
+  assert.equal(again.added.length, 0); assert.equal(again.state.deposits.length, 2);
+  assert.throws(() => C.parseBot('привет'), /Не вижу целей/);
+});

@@ -81,7 +81,7 @@ const SCREENS = {
     <ol class="how"><li>Назовите, на что копите.</li><li>Переведите деньги себе — на отдельный счёт или в копилку.</li><li>Отметьте взнос здесь.</li></ol>
     <div class="grow"></div>
     <p class="note">Банк и данные карты не нужны. Цели и взносы хранятся только на этом устройстве. ${C.DISCLAIMER}</p>
-    ${btn('Начать', 'start')}</div>`,
+    ${btn('Начать', 'start')}${btn('У меня уже есть цели в боте', 'go', 'text', 'bot')}</div>`,
 
   newGoal: () => {
     const used = C.ownGoals(state).length;
@@ -224,10 +224,26 @@ const SCREENS = {
     <p class="note">Приложение не видит ваш банк и не переводит деньги. Переводите их сами — лучше на отдельный счёт или в копилку. ${C.DISCLAIMER}</p>`,
 
   data: () => `${back('settings')}${title('Мои данные', `Целей: ${state.goals.length}, взносов: ${state.deposits.length}. Всё хранится только на этом устройстве, без имени, телефона и банковских данных.`)}
+    ${btn('Перенести из бота', 'go', 'secondary', 'bot')}
     ${btn('Сохранить копию в файл', 'export', 'secondary')}
     <label class="btn secondary">Восстановить из файла<input type="file" id="file" accept=".json,application/json" hidden></label>
     <p class="error" role="alert">${view.error || ''}</p>
     ${btn('Удалить мои данные', 'go', 'danger', 'wipe')}`,
+
+  bot: () => `${back(state.goals.length ? 'data' : 'welcome')}${title('Перенести из бота')}
+    <ol class="how"><li>В боте отправьте /mydata.</li><li>Нажмите «📤 Показать всё, что хранится».</li><li>Скопируйте это сообщение целиком и вставьте сюда.</li></ol>
+    <form data-form="bot"><label>Сообщение из бота<textarea name="v" rows="8" required></textarea></label>
+    <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Проверить</button></form>`,
+
+  botCheck: () => {
+    const { added, same, over } = view.merge;
+    return `${back('bot')}${title(added.length ? 'Проверьте цели' : 'Переносить нечего')}
+    ${added.map(g => `<section class="summary"><p class="name">${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</p><p class="sub">${C.currency(g.balance)} из ${C.currency(g.target)}</p></section>`).join('')}
+    ${same.length ? `<p class="note">Уже есть в приложении, не меняем: ${esc(same.join(', '))}.</p>` : ''}
+    ${over.length ? `<p class="note">Не поместились, своих целей может быть не больше ${C.OWN_LIMIT}: ${esc(over.join(', '))}.</p>` : ''}
+    ${view.cut ? '<p class="note">Бот показал не все записи. Накопленные суммы перенесутся, а история взносов может быть неполной.</p>' : ''}
+    ${added.length ? btn('Перенести', 'doBot') : ''}${btn('Отмена', 'go', 'text', state.goals.length ? 'data' : 'welcome')}`;
+  },
 
   restore: () => `${title('Заменить данные?', `В копии целей: ${view.data.goals.length}, взносов: ${view.data.deposits.length}. Текущие данные на этом устройстве будут заменены.`)}
     ${btn('Да, восстановить', 'doRestore')}${btn('Отмена', 'go', 'text', 'data')}`,
@@ -300,12 +316,18 @@ const ACTIONS = {
   doDeleteGoal: id => { C.deleteGoal(state, Number(id)); save(); go('goals'); },
   ics: () => download('snachala-sebe.ics', C.calendarFile(state.reminder), 'text/calendar'),
   export: () => download(`sebe-kopiya-${C.dayOf()}.json`, JSON.stringify({ data: state }), 'application/json'),
+  doBot: () => { state = view.merge.state; save(); navigator.storage?.persist?.(); go('goals'); },
   doRestore: () => { state = view.data; state.started = true; save(); go('goals'); },
   doWipe: () => { state = C.emptyState(); try { localStorage.removeItem(KEY); } catch {} syncNotifications(); go('welcome'); },
 };
 
 const fail = msg => { const p = app.querySelector('.error[role=alert]'); if (p) p.textContent = msg; };
 const FORMS = {
+  bot: v => {
+    let bot;
+    try { bot = C.parseBot(v); } catch (e) { return fail(e.message); }
+    go('botCheck', { merge: C.mergeBot(state, bot), cut: bot.cut });
+  },
   goalName: v => v.trim() ? go('target', { goalName: v.trim() }) : fail('Напишите название цели.'),
   target: v => {
     const t = C.asKopecks(v);
