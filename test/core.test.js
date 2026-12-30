@@ -138,3 +138,12 @@ test('копия без расходов из прежней версии чит
   const [s] = fresh(); delete s.withdrawals;
   assert.deepEqual(C.parseBackup(JSON.stringify({ data: s })).withdrawals, []);
 });
+
+test('тридцать мыслей дня, и все файлы для работы без интернета на месте', () => {
+  assert.equal(C.THOUGHTS.length, 30);
+  assert.ok(C.THOUGHTS.every(t => t.length && t.every(Boolean)));
+  const sw = readFileSync(new URL('../www/sw.js', import.meta.url), 'utf8');
+  const files = JSON.parse(sw.match(/const FILES = (\[.*?\]);/)[1]);
+  for (const f of files.slice(1)) assert.ok(readFileSync(new URL('../www/' + f, import.meta.url)).length, f);
+  assert.ok(files.includes('wave.js'));
+});

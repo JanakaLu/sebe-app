@@ -1,4 +1,5 @@
 import * as C from './core.js';
+import { startWave } from './wave.js';
 
 const KEY = 'sebe-v1', app = document.getElementById('app');
 const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -30,7 +31,7 @@ function syncNotifications() {
   }).catch(e => console.warn('notifications', e));
 }
 const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const go = (name, extra = {}) => { view = { name, ...extra }; render(); scrollTo(0, 0); };
+const go = (name, extra = {}) => { if (!['card', 'pick', 'amount', 'confirm'].includes(name)) fromCard = null; view = { name, ...extra }; render(); scrollTo(0, 0); };
 
 const btn = (label, act, kind = 'primary', arg = '') => `<button type="button" class="btn ${kind}" data-act="${act}" data-arg="${esc(arg)}">${label}</button>`;
 const chip = (label, act, arg) => btn(label, act, 'chip', arg);
@@ -52,7 +53,12 @@ const form = (act, label, placeholder, cta, mode = 'decimal', value = '', extra 
   <label>${label}<input name="v" inputmode="${mode}" placeholder="${placeholder}" value="${esc(value)}" autocomplete="off" maxlength="60" required></label>${extra}
   <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">${cta}</button></form>`;
 const tabs = on => `<nav class="tabs">${[['goals', 'Цели', 'goal'], ['progress', 'Прогресс', 'bars'], ['settings', 'Настройки', 'gear']].map(([k, l, i]) => `<button type="button" data-act="go" data-arg="${k}" class="${on === k ? 'on' : ''}">${svg(ICONS[i])}${l}</button>`).join('')}</nav>`;
-const card = (now = new Date()) => String(Math.floor(now.getTime() / 86_400_000) % 14 + 1).padStart(2, '0');
+const today = (now = new Date()) => Math.floor(now.getTime() / 86_400_000) % C.THOUGHTS.length;
+const lines = i => C.THOUGHTS[i].map((l, k) => `<span style="animation-delay:${k * .14}s">${esc(l)}</span>`).join('');
+// Доля накопленного по всем целям: на эту высоту поднимается волна.
+const share = (total = C.totalSaved(state)) => Math.min(1, total / (C.shownGoals(state).reduce((a, g) => a + g.target, 0) || 1));
+// Взнос начат с карточки — после подтверждения возвращаемся на неё.
+let fromCard = null;
 
 function calendar(now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth();
@@ -131,7 +137,7 @@ const SCREENS = {
     const inMonth = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'][new Date().getMonth()];
     return `<header>${brand}<p class="sub">Уже отложено для себя</p><p class="total">${C.currency(total)}</p>${month ? `<p class="pill">+${C.currency(month)} в ${inMonth}</p>` : ''}</header>
     ${due ? `<section class="due"><p>Сегодня вы хотели отложить деньги. Удобно сейчас?</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Пропустить', 'skip', 'text')}</section>` : ''}
-    <button type="button" class="thought" data-act="go" data-arg="card"><span>Мысль дня</span>${C.THOUGHTS[Number(card()) - 1]}</button>
+    <button type="button" class="thought" data-act="go" data-arg="card"><span>Мысль дня</span>${esc(C.THOUGHTS[today()].join(' '))}</button>
     <div class="head"><div><h2>Мои цели</h2><p class="sub">своих целей ${C.ownGoals(state).length} из ${C.OWN_LIMIT}</p></div><button type="button" class="plus" data-act="go" data-arg="newGoal" aria-label="Добавить проект или цель">+</button></div>
     ${C.shownGoals(state).map(goalRow).join('')}
     ${C.activeGoals(state).length ? (due ? '' : btn('+ Записать взнос', 'deposit', 'primary', '')) : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
@@ -241,7 +247,22 @@ const SCREENS = {
     ${btn('Как пользоваться', 'go', 'row', 'help')}
     ${btn('Мои данные', 'go', 'row', 'data')}${tabs('settings')}`,
 
-  card: () => `${back('goals')}<img class="card" src="cards/${card()}.jpg" alt="Мысль дня ${Number(card())} из 14">`,
+  card: () => {
+    const i = view.thought ?? today(), after = view.after, total = C.totalSaved(state);
+    const active = C.activeGoals(state), one = active.length === 1 ? active[0] : null;
+    const g = after && C.goalById(state, after.id);
+    const action = !active.length ? btn('Поставить цель', 'go', 'primary', 'newGoal')
+      : btn(one?.planAmount ? `Отложить себе ${C.currency(one.planAmount)}` : after ? 'Отложить ещё' : 'Отложить себе', 'fromCard', 'primary');
+    return `${back('goals')}<section class="mind">
+      <canvas aria-hidden="true"></canvas>
+      <p class="label">Мысль дня</p>
+      <div class="saved">${total || after ? `<span>${after ? `+${C.currency(after.amount)} · ${esc(g.name)}` : 'уже отложено'}</span><b id="total">${C.currency(total)}</b>` : ''}</div>
+      <button type="button" class="quote" data-act="nextThought" aria-label="Следующая мысль">${lines(i)}</button>
+      ${after && (g.status === 'completed' || after.milestone) ? `<p class="cheer">${g.status === 'completed' ? 'Цель достигнута. Поздравляю!' : after.milestone}</p>` : ''}
+      <div class="act">${action}</div>
+      <p class="label brandline">Сначала себе</p>
+    </section>${after && C.undoable(state) ? btn('Отменить этот взнос', 'undo', 'text') : ''}`;
+  },
 
   install: () => `${back('settings')}${title('Как установить', 'Значок появится на экране телефона, как у обычного приложения.')}
     <h2>iPhone</h2><ol class="how"><li><span>Откройте приложение в браузере <b>Safari</b></span></li><li><span>Нажмите кнопку <b>Поделиться</b> ${svg('<path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/>')}</span></li><li><span>Выберите <b>На экран Домой</b></span></li></ol>
@@ -288,8 +309,25 @@ function goalCard(g) {
   return `<section class="summary"><p class="name">${esc(g.name)}</p><p class="big">${C.currency(g.balance)}</p><p class="sub">из ${C.currency(g.target)} · ${C.percent(g)}%</p>${bar(g)}<p class="sub">Осталось ${C.currency(Math.max(0, g.target - g.balance))}</p></section>`;
 }
 
+let wave = null;
+// Длинные строки не переносим — уменьшаем шрифт.
+function fitQuote() {
+  const q = app.querySelector('.quote');
+  q.style.fontSize = '';
+  let f = parseFloat(getComputedStyle(q).fontSize);
+  while (f > 20 && [...q.children].some(l => l.scrollWidth > q.clientWidth)) q.style.fontSize = --f + 'px';
+}
 function render() {
   app.innerHTML = (memory ? `<p class="error">${memory}</p>` : '') + SCREENS[view.name]();
+  wave = null;
+  if (view.name !== 'card') return;
+  fitQuote();
+  document.fonts.ready.then(() => view.name === 'card' && fitQuote());
+  const after = view.after, total = C.totalSaved(state), sum = app.querySelector('#total');
+  wave = startWave(app.querySelector('canvas'), {
+    from: share(after ? after.before : total), to: share(total), energy: after ? 1 : 0,
+    onStep: after && (p => { sum.textContent = C.currency(Math.round((after.before + (total - after.before) * p) / 100) * 100); if (p > .995) sum.textContent = C.currency(total); }),
+  });
 }
 
 async function download(name, text, type) {
@@ -341,13 +379,28 @@ const ACTIONS = {
   deposit: id => startDeposit(Number(id) || 0),
   confirm: a => go('confirm', { id: view.id, amount: Number(a) }),
   save: () => {
+    const before = C.totalSaved(state);
     const { goal, milestone } = C.deposit(state, view.id, view.amount);
-    save(); go('done', { id: goal.id, amount: view.amount, milestone });
+    save();
+    if (fromCard) return go('card', { thought: fromCard.thought, after: { id: goal.id, amount: view.amount, milestone, before } });
+    go('done', { id: goal.id, amount: view.amount, milestone });
   },
   undo: () => {
+    const onCard = view.name === 'card';
     let last;
     try { last = C.undoLast(state); } catch (e) { return go('goal', { id: state.deposits.at(-1).goalId, error: e.message }); }
-    save(); last && C.goalById(state, last.goalId) ? go('goal', { id: last.goalId }) : go('goals');
+    save(); onCard ? go('card') : last && C.goalById(state, last.goalId) ? go('goal', { id: last.goalId }) : go('goals');
+  },
+  fromCard: () => {
+    fromCard = { thought: view.thought ?? today() };
+    const active = C.activeGoals(state);
+    if (active.length === 1 && active[0].planAmount) return go('confirm', { id: active[0].id, amount: active[0].planAmount });
+    startDeposit(0);
+  },
+  // Не перерисовываем экран, чтобы волна не начиналась заново.
+  nextThought: (_, el) => {
+    view.thought = ((view.thought ?? today()) + 1) % C.THOUGHTS.length;
+    el.innerHTML = lines(view.thought); fitQuote(); wave?.stir();
   },
   entry: id => go('entry', { id: view.id, entry: Number(id) }),
   askDeleteEntry: () => { view.sure = true; view.error = ''; render(); },
