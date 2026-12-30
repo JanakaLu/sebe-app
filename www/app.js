@@ -42,12 +42,14 @@ const ICONS = {
   gear: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
 };
 const icon = g => `<img class="obj" src="art/${C.picture(g)}.png" alt="">`;
+const date = day => day.split('-').reverse().join('.');
+const plain = k => C.groupDigits(String(k / 100).replace('.', ','));
 const brand = '<p class="brand">Сначала себе</p>';
 // Карточка заполняется слева направо по мере накопления.
 const goalRow = (g, i) => `<button type="button" class="goal t${i % 3}" data-act="open" data-arg="${g.id}"><i class="fill" style="width:${C.percent(g)}%"></i><span class="name">${icon(g)}<span>${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</span></span><b class="pct">${C.percent(g)}%</b><span class="sum">${C.currency(g.balance)} из ${C.currency(g.target)}</span>${state.deposits.some(d => d.goalId === g.id && d.day === C.dayOf()) ? `<span class="today">Сегодня +${C.currency(state.deposits.filter(d => d.goalId === g.id && d.day === C.dayOf()).reduce((a, d) => a + d.amount, 0))}</span>` : ''}</button>`;
 const bar = g => `<div class="bar" role="progressbar" aria-valuenow="${C.percent(g)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${C.percent(g)}%"></i></div>`;
-const form = (act, label, placeholder, cta, mode = 'decimal', value = '') => `<form data-form="${act}">
-  <label>${label}<input name="v" inputmode="${mode}" placeholder="${placeholder}" value="${esc(value)}" autocomplete="off" maxlength="60" required></label>
+const form = (act, label, placeholder, cta, mode = 'decimal', value = '', extra = '') => `<form data-form="${act}">
+  <label>${label}<input name="v" inputmode="${mode}" placeholder="${placeholder}" value="${esc(value)}" autocomplete="off" maxlength="60" required></label>${extra}
   <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">${cta}</button></form>`;
 const tabs = on => `<nav class="tabs">${[['goals', 'Цели', 'goal'], ['progress', 'Прогресс', 'bars'], ['settings', 'Настройки', 'gear']].map(([k, l, i]) => `<button type="button" data-act="go" data-arg="${k}" class="${on === k ? 'on' : ''}">${svg(ICONS[i])}${l}</button>`).join('')}</nav>`;
 const card = (now = new Date()) => String(Math.floor(now.getTime() / 86_400_000) % 14 + 1).padStart(2, '0');
@@ -86,8 +88,8 @@ const SCREENS = {
     <h2>Готовые цели</h2><div class="tiles">${C.TEMPLATES.map(t => `<button type="button" data-act="template" data-arg="${t}">${icon({ name: t })}<span>${t}</span></button>`).join('')}</div>`;
   },
 
-  target: () => `${back('newGoal')}${title(`Сколько нужно накопить?`, `<b>${esc(view.goalName)}</b>${view.goalName === 'Подушка безопасности' ? '<br>Подсказка: подушка — это ваши обязательные расходы за 3 месяца: жильё, еда, транспорт, кредиты, связь.' : ''}`)}
-    ${form('target', 'Сумма цели, ₽', '50 000', 'Создать цель')}`,
+  target: () => `${back('newGoal')}${title('Какая нужна сумма?', `<b>${esc(view.goalName)}</b>${view.goalName === 'Подушка безопасности' ? '<br>Подсказка: подушка — это ваши обязательные расходы за 3 месяца: жильё, еда, транспорт, кредиты, связь.' : ''}`)}
+    ${form('target', 'Сколько нужно, ₽', '50 000', 'Создать цель', 'decimal', '', '<label>Сколько уже есть, ₽ (если есть)<input name="start" inputmode="decimal" placeholder="0" autocomplete="off"></label>')}`,
 
   plan: () => `${view.edit ? back('goal', view.id) : ''}${title('Сколько вам удобно откладывать?', 'Даже небольшая сумма работает, если откладывать регулярно.')}
     <div class="chips">${C.PLAN_OPTIONS.map((p, i) => chip(p[0], 'planOption', i)).join('')}${chip('Когда получится', 'planAny')}</div>
@@ -120,8 +122,9 @@ const SCREENS = {
   reminderSaved: () => `${back('settings')}${title('Расписание сохранено')}${calendarPrompt()}${btn('Готово', 'go', 'text', 'settings')}`,
 
   goals: () => {
-    const total = state.goals.reduce((a, g) => a + g.balance, 0);
-    if (!state.goals.length) return `${title('Пока нет целей', 'Начнём с одной?')}${btn('Создать первую цель', 'go', 'primary', 'newGoal')}${tabs('goals')}`;
+    const total = C.totalSaved(state), old = C.archivedGoals(state).length;
+    const archiveLink = old ? btn(`Архив: ${old}`, 'go', 'text', 'archive') : '';
+    if (!C.shownGoals(state).length) return `${title('Пока нет целей', 'Начнём с одной?')}${btn(old ? 'Добавить цель' : 'Создать первую цель', 'go', 'primary', 'newGoal')}${archiveLink}${tabs('goals')}`;
     const due = C.dueToday(state);
     const ym = C.dayOf().slice(0, 7);
     const month = state.deposits.filter(d => d.day.startsWith(ym)).reduce((a, d) => a + d.amount, 0);
@@ -130,9 +133,9 @@ const SCREENS = {
     ${due ? `<section class="due"><p>Сегодня вы хотели отложить деньги. Удобно сейчас?</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Пропустить', 'skip', 'text')}</section>` : ''}
     <button type="button" class="thought" data-act="go" data-arg="card"><span>Мысль дня</span>${C.THOUGHTS[Number(card()) - 1]}</button>
     <div class="head"><div><h2>Мои цели</h2><p class="sub">своих целей ${C.ownGoals(state).length} из ${C.OWN_LIMIT}</p></div><button type="button" class="plus" data-act="go" data-arg="newGoal" aria-label="Добавить проект или цель">+</button></div>
-    ${state.goals.map(goalRow).join('')}
+    ${C.shownGoals(state).map(goalRow).join('')}
     ${C.activeGoals(state).length ? (due ? '' : btn('+ Записать взнос', 'deposit', 'primary', '')) : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
-    ${calendar()}${tabs('goals')}`;
+    ${archiveLink}${calendar()}${tabs('goals')}`;
   },
 
   pick: () => `${back('goals')}${title('Куда записать взнос?')}${C.activeGoals(state).map(g => btn(`${esc(g.name)} · ${C.percent(g)}%`, 'deposit', 'secondary', g.id)).join('')}`,
@@ -159,17 +162,47 @@ const SCREENS = {
 
   goal: () => {
     const g = C.goalById(state, view.id);
-    const list = state.deposits.filter(d => d.goalId === g.id).reverse();
+    const list = [...state.deposits.map(d => ({ ...d, sign: '+' })), ...state.withdrawals.map(d => ({ ...d, sign: '−' }))]
+      .filter(d => d.goalId === g.id).sort((x, y) => y.day.localeCompare(x.day) || y.id - x.id);
     const undo = C.undoable(state);
-    return `${back('goals')}<div class="badge">${icon(g)}</div>${title(esc(g.name), g.status === 'completed' ? 'Цель достигнута' : 'План: ' + C.planText(g))}
-    ${goalCard(g)}${C.projection(g) ? `<p class="note">${C.projection(g)}</p>` : ''}
-    ${g.status === 'active' ? btn('Записать взнос', 'deposit', 'primary', g.id) + btn('Настроить план', 'editPlan', 'secondary', g.id) : ''}
-    ${btn('Изменить название', 'go', 'secondary', 'rename')}
-    ${btn('Изменить сумму цели', 'go', 'secondary', 'editTarget')}
-    <h2>Взносы</h2>${list.length ? `<ul class="list">${list.map(d => `<li><span>${d.day.split('-').reverse().join('.')}</span><b>${C.currency(d.amount)}</b></li>`).join('')}</ul>` : '<p class="sub">Взносов в эту цель пока нет.</p>'}
-    ${undo && undo.goalId === g.id ? btn('Отменить последний взнос', 'undo', 'text') : ''}
+    const rows = list.map(d => `<li><button type="button" data-act="entry" data-arg="${d.id}"><span>${date(d.day)}${d.sign === '−' ? ' · расход' : ''}</span><b>${d.sign === '−' ? '−' : ''}${C.currency(d.amount)}</b><em>›</em></button></li>`).join('')
+      + (g.start ? `<li><button type="button" data-act="go" data-arg="start"><span>Было на старте</span><b>${C.currency(g.start)}</b><em>›</em></button></li>` : '');
+    return `${back(g.archived ? 'archive' : 'goals')}<div class="badge">${icon(g)}</div>${title(esc(g.name), g.archived ? 'В архиве' : g.status === 'completed' ? 'Цель достигнута' : 'План: ' + C.planText(g))}
+    ${goalCard(g)}${!g.archived && C.projection(g) ? `<p class="note">${C.projection(g)}</p>` : ''}
+    <p class="error" role="alert">${view.error || ''}</p>
+    ${g.archived ? btn('Вернуть из архива', 'unarchive', 'primary', g.id)
+      : (g.status === 'active' ? btn('Записать взнос', 'deposit', 'primary', g.id) : btn('Убрать в архив', 'archive', 'primary', g.id))
+      + (g.balance ? btn('Взять из накоплений', 'go', 'secondary', 'spend') : '')
+      + (g.status === 'active' ? btn('Настроить план', 'editPlan', 'secondary', g.id) : '')
+      + btn('Изменить название', 'go', 'secondary', 'rename') + btn('Изменить сумму цели', 'go', 'secondary', 'editTarget')
+      + (g.start ? '' : btn('Указать, сколько уже было', 'go', 'secondary', 'start'))
+      + (g.status === 'active' ? btn('Убрать в архив', 'archive', 'secondary', g.id) : '')}
+    <h2>История</h2>${rows ? `<ul class="list entries">${rows}</ul><p class="sub">Нажмите на запись, чтобы исправить сумму или дату.</p>` : '<p class="sub">Записей пока нет.</p>'}
+    ${!g.archived && undo && undo.goalId === g.id ? btn('Отменить последний взнос', 'undo', 'text') : ''}
     ${btn('Удалить цель', 'go', 'danger', 'deleteGoal')}`;
   },
+
+  spend: () => {
+    const g = C.goalById(state, view.id);
+    return `${back('goal', g.id)}${title('Сколько вы взяли?', `<b>${esc(g.name)}</b><br>Сейчас отложено ${C.currency(g.balance)}. Прошлые взносы останутся в истории.`)}${form('spend', 'Сумма, ₽', '3 000', 'Записать расход')}`;
+  },
+
+  start: () => {
+    const g = C.goalById(state, view.id);
+    return `${back('goal', g.id)}${title('Сколько уже было?', `<b>${esc(g.name)}</b><br>Деньги, отложенные до того, как вы начали записывать взносы здесь.`)}${form('start', 'Сумма, ₽', '0', 'Сохранить', 'decimal', g.start ? plain(g.start) : '')}`;
+  },
+
+  entry: () => {
+    const e = C.entryById(state, view.entry), g = C.goalById(state, e.goalId);
+    const what = C.isSpending(state, e.id) ? 'расход' : 'взнос';
+    return `${back('goal', g.id)}${title(`Исправить ${what}`, `<b>${esc(g.name)}</b>`)}
+    <form data-form="entry"><label>Сумма, ₽<input name="v" inputmode="decimal" value="${plain(e.amount)}" autocomplete="off" required></label>
+    <label>Дата<input type="date" name="day" value="${e.day}" max="${C.dayOf()}" required></label>
+    <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Сохранить</button></form>
+    ${btn(view.sure ? 'Да, удалить запись' : 'Удалить запись', view.sure ? 'doDeleteEntry' : 'askDeleteEntry', 'danger', e.id)}`;
+  },
+
+  archive: () => `${back('goals')}${title('Архив', 'Эти цели не входят в «Уже отложено», история сохранена.')}${C.archivedGoals(state).map(goalRow).join('') || '<p class="sub">В архиве пусто.</p>'}`,
 
   rename: () => {
     const g = C.goalById(state, view.id);
@@ -184,16 +217,16 @@ const SCREENS = {
   deleteGoal: () => {
     const g = C.goalById(state, view.id);
     return `${title('Удалить цель?', `<b>${esc(g.name)}</b><br>Удалятся цель и все её взносы (${C.currency(g.balance)}). Это нельзя отменить. Сами деньги остаются у вас — удалится только запись в приложении.`)}
-    ${btn('Да, удалить цель', 'doDeleteGoal', 'danger', g.id)}${btn('Оставить', 'open', 'primary', g.id)}`;
+    ${g.archived ? '' : btn('Убрать в архив, историю сохранить', 'archive', 'secondary', g.id)}${btn('Да, удалить цель', 'doDeleteGoal', 'danger', g.id)}${btn('Оставить', 'open', 'primary', g.id)}`;
   },
 
   progress: () => {
     const months = C.monthly(state), max = Math.max(...months.map(m => m.sum));
-    const total = state.goals.reduce((a, g) => a + g.balance, 0), streak = C.streakWeeks(state);
+    const total = C.totalSaved(state), streak = C.streakWeeks(state);
     return `${title('Ваш прогресс')}<p class="big">${C.currency(total)}</p>
     ${streak >= 2 ? `<p class="cheer">Серия: ${streak} ${C.weeksWord(streak)} подряд со взносом</p>` : ''}
     <h2>Взносы по месяцам</h2>${max ? `<ul class="chart">${months.map(m => `<li><span>${m.label}</span><i style="--w:${m.sum / max}"></i><b>${m.sum ? C.currency(m.sum) : '—'}</b></li>`).join('')}</ul>` : `<p class="sub">${total ? 'За последние шесть месяцев взносов не было.' : 'После первого взноса здесь появится график.'}</p>`}
-    ${state.goals.map(g => {
+    ${C.shownGoals(state).map(g => {
       const pace = C.weeklyPace(state, g.id);
       const has = state.deposits.some(d => d.goalId === g.id);
       const note = g.status === 'completed' ? 'Цель достигнута' : pace ? `Темп: около ${C.currency(pace)} в неделю. ${C.forecast(g, pace)}` : has ? 'За последние 8 недель новых взносов не было.' : 'Взносов в эту цель пока нет.';
@@ -217,11 +250,13 @@ const SCREENS = {
 
   help: () => `${back('settings')}${title('Как пользоваться')}
     <p><b>Записать взнос</b> — перевели деньги себе, отметьте здесь. Ошиблись — в тот же день отмените последний взнос.</p>
-    <p><b>Цели</b> — можно вести несколько сразу, менять сумму и план, удалять.</p>
+    <p><b>Цели</b> — можно вести несколько сразу, менять сумму и план. Достигнутую или ненужную уберите в архив: история сохранится.</p>
+    <p><b>Расход</b> — взяли часть денег, нажмите в цели «Взять из накоплений».</p>
+    <p><b>Исправить запись</b> — нажмите на неё в истории цели.</p>
     <p><b>Прогресс</b> — взносы по месяцам, ваш темп и когда вы дойдёте до цели.</p>
     <p class="note">Приложение не видит ваш банк и не переводит деньги. Переводите их сами — лучше на отдельный счёт или в копилку. ${C.DISCLAIMER}</p>`,
 
-  data: () => `${back('settings')}${title('Мои данные', `Целей: ${state.goals.length}, взносов: ${state.deposits.length}. Всё хранится только на этом устройстве, без имени, телефона и банковских данных.`)}
+  data: () => `${back('settings')}${title('Мои данные', `Целей: ${state.goals.length}, взносов: ${state.deposits.length}, расходов: ${state.withdrawals.length}. Всё хранится только на этом устройстве, без имени, телефона и банковских данных.`)}
     ${btn('Перенести из бота', 'go', 'secondary', 'bot')}
     ${btn('Сохранить копию в файл', 'export', 'secondary')}
     <label class="btn secondary">Восстановить из файла<input type="file" id="file" accept=".json,application/json" hidden></label>
@@ -309,7 +344,22 @@ const ACTIONS = {
     const { goal, milestone } = C.deposit(state, view.id, view.amount);
     save(); go('done', { id: goal.id, amount: view.amount, milestone });
   },
-  undo: () => { const last = C.undoLast(state); save(); last && C.goalById(state, last.goalId) ? go('goal', { id: last.goalId }) : go('goals'); },
+  undo: () => {
+    let last;
+    try { last = C.undoLast(state); } catch (e) { return go('goal', { id: state.deposits.at(-1).goalId, error: e.message }); }
+    save(); last && C.goalById(state, last.goalId) ? go('goal', { id: last.goalId }) : go('goals');
+  },
+  entry: id => go('entry', { id: view.id, entry: Number(id) }),
+  askDeleteEntry: () => { view.sure = true; view.error = ''; render(); },
+  doDeleteEntry: id => {
+    try { C.deleteEntry(state, Number(id)); } catch (e) { view.sure = false; return fail(e.message); }
+    save(); go('goal', { id: view.id });
+  },
+  archive: id => { C.archive(state, Number(id)); save(); go('goals'); },
+  unarchive: id => {
+    try { C.unarchive(state, Number(id)); } catch (e) { return fail(e.message); }
+    save(); go('goal', { id: Number(id) });
+  },
   skip: () => { state.skipDay = C.dayOf(); save(); render(); },
   doDeleteGoal: id => { C.deleteGoal(state, Number(id)); save(); go('goals'); },
   ics: () => download('snachala-sebe.ics', C.calendarFile(state.reminder), 'text/calendar'),
@@ -330,8 +380,10 @@ const FORMS = {
   target: v => {
     const t = C.asKopecks(v);
     if (!t) return fail('Напишите сумму в рублях, например 50 000.');
+    const raw = app.querySelector('[name=start]').value.trim(), start = raw && !/^0+([.,]0*)?$/.test(raw) ? C.asKopecks(raw) : 0;
+    if (raw && !start && !/^0+([.,]0*)?$/.test(raw)) return fail('Проверьте, сколько уже есть. Например, 10 000.');
     let g;
-    try { g = C.addGoal(state, view.goalName, t); } catch (e) { return fail(e.message); }
+    try { g = C.addGoal(state, view.goalName, t, start); } catch (e) { return fail(e.message); }
     save(); go('plan', { id: g.id });
   },
   rename: v => {
@@ -347,6 +399,24 @@ const FORMS = {
     const a = C.asKopecks(v);
     if (!a) return fail('Введите сумму больше нуля. Например, 300 или 300,50.');
     go('confirm', { id: view.id, amount: a });
+  },
+  spend: v => {
+    const x = C.asKopecks(v);
+    if (!x) return fail('Введите сумму больше нуля. Например, 300 или 300,50.');
+    try { C.withdraw(state, view.id, x); } catch (e) { return fail(e.message); }
+    save(); go('goal', { id: view.id });
+  },
+  start: v => {
+    const zero = /^0+([.,]0*)?$/.test(v.trim()), x = zero ? 0 : C.asKopecks(v);
+    if (!x && !zero) return fail('Напишите сумму в рублях, например 10 000.');
+    try { C.setStart(state, view.id, x); } catch (e) { return fail(e.message); }
+    save(); go('goal', { id: view.id });
+  },
+  entry: (v, f) => {
+    const x = C.asKopecks(v);
+    if (!x) return fail('Введите сумму больше нуля. Например, 300 или 300,50.');
+    try { C.editEntry(state, view.entry, x, f.day.value); } catch (e) { return fail(e.message); }
+    save(); go('goal', { id: view.id });
   },
   plan: (v, f) => {
     const a = C.asKopecks(v);

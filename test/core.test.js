@@ -98,3 +98,43 @@ test('суммы при вводе разбиваются по тысячам', 
   for (const [a, b] of [['5000', '5 000'], ['1000000', '1 000 000'], ['100 0000', '1 000 000'], ['12500,505', '12 500,50'], ['abc', ''], ['', '']]) assert.equal(C.groupDigits(a), b);
   assert.equal(C.asKopecks(C.groupDigits('999999999')), 99999999900);
 });
+
+test('стартовая сумма и расход не входят во взносы', () => {
+  const s = C.emptyState(), g = C.addGoal(s, 'Подушка безопасности', 30_000_000, 12_000_000);
+  assert.deepEqual([g.balance, C.percent(g), s.deposits.length], [12_000_000, 40, 0]);
+  C.deposit(s, g.id, 500_000, now);
+  C.withdraw(s, g.id, 3_000_000, now);
+  assert.equal(g.balance, 9_500_000);
+  assert.equal(C.monthly(s, now).at(-1).sum, 500_000);
+  assert.throws(() => C.withdraw(s, g.id, 9_500_001, now), /только/);
+  assert.deepEqual(C.parseBackup(JSON.stringify({ data: s })), s);
+  C.deleteGoal(s, g.id); assert.deepEqual(s.withdrawals, []);
+});
+
+test('исправление и удаление записей, остаток не уходит в минус', () => {
+  const [s, g] = fresh();
+  C.deposit(s, g.id, 1_000_000, now); assert.equal(g.status, 'completed');
+  const id = s.deposits[0].id;
+  C.editEntry(s, id, 400_000, '2027-01-01', now);
+  assert.deepEqual([g.balance, g.status, s.deposits[0].day], [400_000, 'active', '2027-01-01']);
+  assert.throws(() => C.editEntry(s, id, 400_000, '2027-02-01', now), /не позже/);
+  C.withdraw(s, g.id, 300_000, now);
+  assert.throws(() => C.deleteEntry(s, id), /потраченная/);
+  assert.equal(s.deposits.length, 1);
+  C.deleteEntry(s, s.withdrawals[0].id); C.deleteEntry(s, id);
+  assert.deepEqual([g.balance, s.deposits, s.withdrawals], [0, [], []]);
+});
+
+test('архив освобождает место среди своих целей и выходит из общей суммы', () => {
+  const s = C.emptyState();
+  for (let i = 1; i <= 5; i++) C.addGoal(s, 'Проект ' + i, 1000, 100);
+  C.archive(s, 1);
+  assert.deepEqual([C.totalSaved(s), C.ownGoals(s).length, C.activeGoals(s).length], [400, 4, 4]);
+  C.addGoal(s, 'Новый', 1000);
+  assert.throws(() => C.unarchive(s, 1), /не больше 5/);
+});
+
+test('копия без расходов из прежней версии читается', () => {
+  const [s] = fresh(); delete s.withdrawals;
+  assert.deepEqual(C.parseBackup(JSON.stringify({ data: s })).withdrawals, []);
+});

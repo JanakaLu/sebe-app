@@ -13,7 +13,10 @@ const WORDS = [
   [/подушк|запас|резерв|черный день/, 'umbrella'], [/покупк|шуб|сумк|одежд|мебел|диван|техник/, 'bag'],
 ];
 // Свои — всё, что названо не по шаблону.
-export const ownGoals = s => s.goals.filter(g => !TEMPLATES.includes(g.name));
+export const ownGoals = s => shownGoals(s).filter(g => !TEMPLATES.includes(g.name));
+export const shownGoals = s => s.goals.filter(g => !g.archived);
+export const archivedGoals = s => s.goals.filter(g => g.archived);
+export const totalSaved = s => shownGoals(s).reduce((a, g) => a + g.balance, 0);
 export const picture = g => PICTURES[g.name] || WORDS.find(([re]) => re.test(g.name.toLowerCase().replaceAll('ё', 'е')))?.[1] || 'star';
 export const PLAN_OPTIONS = [['500 ₽ в неделю', 50000, 'weekly'], ['1 000 ₽ в неделю', 100000, 'weekly'], ['3 000 ₽ в месяц', 300000, 'monthly'], ['5 000 ₽ в месяц', 500000, 'monthly']];
 export const WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
@@ -54,13 +57,13 @@ export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 const dayNum = s => Date.parse(s + 'T00:00:00Z') / DAY;
 export const percent = g => Math.min(100, Math.floor(g.balance * 100 / g.target));
 
-export const emptyState = () => ({ version: 1, started: false, nextId: 1, goals: [], deposits: [], reminder: null, skipDay: null });
-export const activeGoals = s => s.goals.filter(g => g.status === 'active');
+export const emptyState = () => ({ version: 1, started: false, nextId: 1, goals: [], deposits: [], withdrawals: [], reminder: null, skipDay: null });
+export const activeGoals = s => s.goals.filter(g => g.status === 'active' && !g.archived);
 export const goalById = (s, id) => s.goals.find(g => g.id === id);
 const need = x => { if (!x) throw new Error('Цель не найдена'); return x; };
 const money = a => { if (!Number.isSafeInteger(a) || a <= 0 || a > MAX) throw new Error('Некорректная сумма'); return a; };
 
-export function addGoal(s, name, target) {
+export function addGoal(s, name, target, start = 0) {
   const clean = String(name).trim().slice(0, 60);
   if (!clean) throw new Error('Нужно название');
   const full = clean[0].toUpperCase() + clean.slice(1);
@@ -68,6 +71,7 @@ export function addGoal(s, name, target) {
   if (own && ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
   const g = { id: s.nextId++, name: full, target: money(target), balance: 0, status: 'active', planAmount: 0, planInterval: null };
   s.goals.push(g);
+  if (start) setStart(s, g.id, start);
   return g;
 }
 export function renameGoal(s, id, name) {
@@ -75,7 +79,7 @@ export function renameGoal(s, id, name) {
   const clean = String(name).trim().slice(0, 60);
   if (!clean) throw new Error('Нужно название');
   const full = clean[0].toUpperCase() + clean.slice(1);
-  if (TEMPLATES.includes(g.name) && !TEMPLATES.includes(full)) {
+  if (!g.archived && TEMPLATES.includes(g.name) && !TEMPLATES.includes(full)) {
     if (ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
   }
   g.name = full;
@@ -102,17 +106,65 @@ export function undoable(s, now = new Date()) {
   const last = s.deposits.at(-1);
   return last && last.day === dayOf(now) ? last : null;
 }
+// Остаток меняем на разницу: у перенесённых из бота целей история может быть неполной.
+function shift(g, delta) {
+  const next = g.balance + delta;
+  if (next < 0) throw new Error('Часть этих денег уже отмечена как потраченная. Сначала исправьте расход.');
+  if (next > MAX) throw new Error('Некорректная сумма');
+  g.balance = next;
+  // Достигнутая цель снова становится активной, только если сумма уменьшилась ниже нужной.
+  if (next >= g.target) g.status = 'completed';
+  else if (delta < 0) g.status = 'active';
+}
 export function undoLast(s, now = new Date()) {
   const last = undoable(s, now);
   if (!last) return null;
-  s.deposits.pop();
   const g = goalById(s, last.goalId);
-  if (g) {
-    const status = g.balance - last.amount >= g.target ? g.status : 'active';
-    g.balance = Math.max(0, g.balance - last.amount);
-    g.status = status;
-  }
+  if (g) shift(g, -last.amount);
+  s.deposits.pop();
   return last;
+}
+// Сколько было отложено ещё до приложения: не взнос, в темп и график не входит.
+export function setStart(s, id, amount) {
+  const g = need(goalById(s, id));
+  if (amount) money(amount);
+  shift(g, amount - (g.start || 0));
+  g.start = amount;
+}
+export function withdraw(s, id, amount, now = new Date()) {
+  const g = need(goalById(s, id));
+  money(amount);
+  if (amount > g.balance) throw new Error(`В этой цели только ${currency(g.balance)}`);
+  shift(g, -amount);
+  s.withdrawals.push({ id: s.nextId++, goalId: id, amount, day: dayOf(now) });
+}
+const findEntry = (s, id) => {
+  for (const [list, sign] of [[s.deposits, 1], [s.withdrawals, -1]]) {
+    const i = list.findIndex(x => x.id === id);
+    if (i >= 0) return { list, sign, i, entry: list[i] };
+  }
+  throw new Error('Запись не найдена');
+};
+export const entryById = (s, id) => findEntry(s, id).entry;
+export const isSpending = (s, id) => findEntry(s, id).sign < 0;
+export function editEntry(s, id, amount, day, now = new Date()) {
+  const { list, sign, entry } = findEntry(s, id);
+  money(amount);
+  if (!/^20\d\d-\d\d-\d\d$/.test(day) || day > dayOf(now)) throw new Error('Выберите дату не позже сегодняшней');
+  shift(goalById(s, entry.goalId), sign * (amount - entry.amount));
+  Object.assign(entry, { amount, day });
+  list.sort((a, b) => a.day.localeCompare(b.day));
+}
+export function deleteEntry(s, id) {
+  const { list, sign, i, entry } = findEntry(s, id);
+  shift(goalById(s, entry.goalId), -sign * entry.amount);
+  list.splice(i, 1);
+}
+export function archive(s, id) { need(goalById(s, id)).archived = true; }
+export function unarchive(s, id) {
+  const g = need(goalById(s, id));
+  if (!TEMPLATES.includes(g.name) && ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
+  delete g.archived;
 }
 export function setTarget(s, id, target) {
   const g = need(goalById(s, id));
@@ -122,6 +174,7 @@ export function setTarget(s, id, target) {
 export function deleteGoal(s, id) {
   s.goals = s.goals.filter(g => g.id !== id);
   s.deposits = s.deposits.filter(d => d.goalId !== id);
+  s.withdrawals = s.withdrawals.filter(d => d.goalId !== id);
 }
 export function milestone(before, after, target) {
   const pct = x => Math.floor(x * 100 / target);
@@ -222,6 +275,8 @@ export function parseBackup(text) {
   const ok = s && s.version === 1 && int(s.nextId) && Array.isArray(s.goals) && Array.isArray(s.deposits)
     && s.goals.every(g => int(g.id) && typeof g.name === 'string' && g.name && g.name.length <= 60 && int(g.target) && g.target > 0 && int(g.balance) && int(g.planAmount) && ['active', 'completed'].includes(g.status) && [null, 'weekly', 'monthly', 'anytime'].includes(g.planInterval))
     && s.deposits.every(d => int(d.id) && int(d.amount) && d.amount > 0 && /^\d{4}-\d\d-\d\d$/.test(d.day) && s.goals.some(g => g.id === d.goalId))
+    && (s.withdrawals === undefined || (Array.isArray(s.withdrawals) && s.withdrawals.every(d => int(d.id) && int(d.amount) && d.amount > 0 && /^\d{4}-\d\d-\d\d$/.test(d.day) && s.goals.some(g => g.id === d.goalId))))
+    && s.goals.every(g => g.start === undefined || int(g.start))
     && (s.reminder === null || (/^([01]\d|2[0-3]):[0-5]\d$/.test(s.reminder.time) && (s.reminder.freq === 'daily' || (s.reminder.freq === 'weekly' && s.reminder.weekday >= 1 && s.reminder.weekday <= 7) || (s.reminder.freq === 'monthly' && Array.isArray(s.reminder.days) && parseMonthDays(s.reminder.days.join(' '))))));
   if (!ok) throw new Error('Это не файл копии приложения');
   return { ...emptyState(), ...s };
