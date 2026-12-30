@@ -53,6 +53,6 @@ fieldset{border:0;padding:0;margin:8px 0}legend{font-size:14px;color:var(--soft)
 .days .planned{border:1px dashed var(--soft)}.days .today{border:1px solid var(--ink)}.days .paid{background:var(--ink);color:#fff}
 .list,.chart{list-style:none;padding:0;margin:0}.list li{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
 .chart li{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:6px 0}.chart i{height:14px;background:var(--ink);border-radius:7px;width:calc(var(--w)*100%)}.chart b{font-weight:500;font-size:14px}
-.card{display:block;width:100%;border-radius:20px;filter:grayscale(1)}
+.card{display:block;width:100%;border-radius:20px}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card)}
 .tabs button{flex:1;max-width:140px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:var(--soft);font:500 12px Onest,sans-serif;cursor:pointer}.tabs svg{width:24px;height:24px}.tabs button.on{color:var(--ink);font-weight:600}
