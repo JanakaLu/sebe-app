@@ -38,18 +38,10 @@ const title = (t, sub = '') => `<h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>`
 const back = (to, arg = '') => `<button type="button" class="back" data-act="go" data-arg="${to}" data-id="${arg}">‹ Назад</button>`;
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
-  path: '<path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3-2 5-1M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3-2 5-1"/>',
-  jar: '<path d="M3 12a9 9 0 0 1 18 0H3zM12 12v6.5a2 2 0 0 0 4 0"/>',
-  basket: '<path d="M4 9h16l-2 11H6zM9 9l3-6 3 6"/>',
-  envelope: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
-  notebook: '<path d="M5 4h14v16H5zM9 4v16"/>',
-  gift: '<path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-5 0-5-6 0 0 5-6 5 0 0 0"/>',
-  plan: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"/>',
-  coffee: '<path d="M12 20C5 14.5 3 11.5 3 8.5 3 6 5 4 7.5 4c2 0 3.500 1 4.500 2.500C13 5 14.500 4 16.500 4 19 4 21 6 21 8.500c0 3-2 6-9 11.500z"/>',
   goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>', bars: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   gear: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
 };
-const icon = g => svg(ICONS[C.picture(g)]);
+const icon = g => `<img class="obj" src="art/${C.picture(g)}.jpg" alt="">`;
 const brand = '<p class="brand">Сначала себе</p>';
 // Карточка заполняется слева направо по мере накопления.
 const goalRow = (g, i) => `<button type="button" class="goal t${i % 3}" data-act="open" data-arg="${g.id}"><i class="fill" style="width:${C.percent(g)}%"></i><span class="name">${icon(g)}<span>${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</span></span><b class="pct">${C.percent(g)}%</b><span class="sum">${C.currency(g.balance)} из ${C.currency(g.target)}</span>${state.deposits.some(d => d.goalId === g.id && d.day === C.dayOf()) ? `<span class="today">Сегодня +${C.currency(state.deposits.filter(d => d.goalId === g.id && d.day === C.dayOf()).reduce((a, d) => a + d.amount, 0))}</span>` : ''}</button>`;

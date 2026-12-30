@@ -1,12 +1,20 @@
 // Правила бота «Сначала себе» v5.1.1, перенесённые без сервера. Деньги — целые копейки.
 export const TEMPLATES = ['Подушка безопасности', 'Отпуск', 'Крупная покупка', 'Первоначальный взнос', 'Обучение', 'Подарок'];
 export const OWN_LIMIT = 5;
-const PICTURES = { 'Подушка безопасности': 'jar', 'Отпуск': 'path', 'Крупная покупка': 'basket', 'Первоначальный взнос': 'envelope', 'Обучение': 'notebook', 'Подарок': 'gift' };
-const OWN_PICTURES = ['plan', 'coffee', 'envelope', 'notebook', 'jar'];
-// Свой проект — всё, что названо не по шаблону.
+const PICTURES = { 'Подушка безопасности': 'umbrella', 'Отпуск': 'plane', 'Крупная покупка': 'bag', 'Первоначальный взнос': 'house', 'Обучение': 'cap', 'Подарок': 'gift' };
+// Значок своей цели подбирается по словам в названии; не узнали — звезда. Порядок важен.
+const WORDS = [
+  [/стиральн|посудомо|швейн|кофемашин|холодильн|телевизор/, 'bag'],
+  [/свадьб|кольц|помолвк/, 'rings'], [/ремонт|кухн|ванн|обои/, 'roller'],
+  [/машин|автомоб|(^| )авто( |$)|тачк/, 'car'], [/ноутбук|компьютер|макбук/, 'laptop'],
+  [/телефон|айфон|iphone|смартфон/, 'phone'], [/квартир|ипотек|дач|жиль|(^| )дом(а|ик)?( |$)/, 'house'],
+  [/отпуск|отдых|путешеств|поездк|(^| )мор(е|ю)( |$)|билет/, 'plane'],
+  [/учеб|обучен|курс|универ|школ|образован/, 'cap'], [/подар/, 'gift'],
+  [/подушк|запас|резерв|черный день/, 'umbrella'], [/покупк|шуб|сумк|одежд|мебел|диван|техник/, 'bag'],
+];
+// Свои — всё, что названо не по шаблону.
 export const ownGoals = s => s.goals.filter(g => !TEMPLATES.includes(g.name));
-// Только известные имена картинок: данные могли прийти из файла копии.
-export const picture = g => PICTURES[g.name] || (OWN_PICTURES.includes(g.art) ? g.art : 'plan');
+export const picture = g => PICTURES[g.name] || WORDS.find(([re]) => re.test(g.name.toLowerCase().replaceAll('ё', 'е')))?.[1] || 'star';
 export const PLAN_OPTIONS = [['500 ₽ в неделю', 50000, 'weekly'], ['1 000 ₽ в неделю', 100000, 'weekly'], ['3 000 ₽ в месяц', 300000, 'monthly'], ['5 000 ₽ в месяц', 500000, 'monthly']];
 export const WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
 export const MONTH_DAYS = [1, 5, 10, 15, 20, 25];
@@ -41,8 +49,7 @@ export function addGoal(s, name, target) {
   const full = clean[0].toUpperCase() + clean.slice(1);
   const own = !TEMPLATES.includes(full);
   if (own && ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
-  const art = OWN_PICTURES.find(a => !ownGoals(s).some(g => g.art === a)) || 'plan';
-  const g = { id: s.nextId++, name: full, ...(own && { art }), target: money(target), balance: 0, status: 'active', planAmount: 0, planInterval: null };
+  const g = { id: s.nextId++, name: full, target: money(target), balance: 0, status: 'active', planAmount: 0, planInterval: null };
   s.goals.push(g);
   return g;
 }
@@ -53,7 +60,6 @@ export function renameGoal(s, id, name) {
   const full = clean[0].toUpperCase() + clean.slice(1);
   if (TEMPLATES.includes(g.name) && !TEMPLATES.includes(full)) {
     if (ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих целей может быть не больше ${OWN_LIMIT}`);
-    g.art = OWN_PICTURES.find(a => !ownGoals(s).some(x => x.art === a)) || 'plan';
   }
   g.name = full;
 }

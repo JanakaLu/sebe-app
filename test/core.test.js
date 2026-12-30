@@ -68,7 +68,8 @@ test('уведомления: сегодня не напоминаем посл�
 test('не больше пяти своих проектов, у каждого своя картинка', () => {
   const s = C.emptyState();
   for (let i = 1; i <= 5; i++) C.addGoal(s, 'Проект ' + i, 100);
-  assert.equal(new Set(s.goals.map(C.picture)).size, 5);
+  assert.equal(C.picture(s.goals[0]), 'star');
+  for (const [name, p] of [['Машина', 'car'], ['Ремонт кухни', 'roller'], ['Свой дом', 'house'], ['Новый ноутбук', 'laptop'], ['Свадьба', 'rings'], ['Стиральная машина', 'bag'], ['Отпуск на море', 'plane'], ['Домашний кинотеатр', 'star']]) assert.equal(C.picture({ name }), p, name);
   assert.throws(() => C.addGoal(s, 'Шестой', 100), /не больше 5/);
   const g = C.addGoal(s, 'Отпуск', 100);
   assert.throws(() => C.renameGoal(s, g.id, 'Шестой'), /не больше 5/);

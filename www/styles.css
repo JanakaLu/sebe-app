@@ -27,12 +27,12 @@ h2{font-size:18px;font-weight:600;margin:24px 0 10px}h3{font-size:17px;font-weig
 .plus{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font:400 26px/1 Onest;cursor:pointer}
 .goal{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr auto;gap:8px 12px;width:100%;min-height:112px;align-content:center;text-align:left;background:var(--card);border:0;border-radius:24px;margin:0 0 12px;padding:18px 20px;color:inherit;font:inherit;cursor:pointer}
 .goal>*{position:relative}.goal>.fill{position:absolute;left:0;top:0;bottom:0;background:#DCDCD8}.goal.t1>.fill{background:#E5E5E2}.goal.t2>.fill{background:#ECECEA}
-.goal .name{display:flex;gap:10px;align-items:center;font-weight:600;font-size:17px;overflow-wrap:anywhere}.name svg{width:24px;height:24px;flex:none}
+.goal .name{display:flex;gap:10px;align-items:center;font-weight:600;font-size:17px;overflow-wrap:anywhere}.obj{display:block;flex:none;mix-blend-mode:multiply}.name .obj{width:68px;height:68px;margin:-8px -2px -8px -8px}
 .goal .pct{font-size:24px;font-weight:600}.goal .sum,.goal .today{grid-column:1/-1;font-size:15px}.goal .today{font-size:13px;margin-top:-6px}
 .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
-.badge{width:64px;height:64px;border-radius:22px;background:var(--card);display:grid;place-items:center;margin-top:8px}.badge svg{width:32px;height:32px}
+.badge .obj{width:180px;height:180px;margin:0 auto}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.tiles button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;min-height:112px;padding:16px;background:var(--card);border:0;border-radius:22px;color:var(--ink);font:600 15px/1.3 Onest,sans-serif;text-align:left;cursor:pointer}.tiles svg{width:28px;height:28px}
+.tiles button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:14px;min-height:112px;padding:16px;background:var(--card);border:0;border-radius:22px;color:var(--ink);font:600 15px/1.3 Onest,sans-serif;text-align:left;cursor:pointer}.tiles .obj{width:92px;height:92px;align-self:center}
 .own{background:var(--card);border-radius:24px;padding:2px 16px 16px}.own h2{margin:16px 0 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .chip{width:auto;min-height:48px;margin:0;border:0;background:var(--card);font-weight:500;font-size:16px}.chip.on{background:var(--ink);color:#fff}
