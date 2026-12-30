@@ -270,3 +270,9 @@ export function mergeBot(s, bot) {
   next.started = true;
   return { state: next, added, same, over };
 }
+
+// Разбиваем сумму по тысячам прямо при вводе, чтобы не ошибиться в нулях: 1000000 → 1 000 000.
+export function groupDigits(text) {
+  const [, int, sep, dec] = String(text).replace(/[^\d.,]/g, '').match(/^(\d*)([.,]?)(\d*)/);
+  return int.slice(0, 9).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + sep + dec.slice(0, 2);
+}

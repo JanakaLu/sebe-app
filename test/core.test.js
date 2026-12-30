@@ -87,3 +87,8 @@ test('перенос из бота: настоящее сообщение «Вс
   assert.equal(again.added.length, 0); assert.equal(again.state.deposits.length, 2);
   assert.throws(() => C.parseBot('привет'), /Не вижу целей/);
 });
+
+test('суммы при вводе разбиваются по тысячам', () => {
+  for (const [a, b] of [['5000', '5 000'], ['1000000', '1 000 000'], ['100 0000', '1 000 000'], ['12500,505', '12 500,50'], ['abc', ''], ['', '']]) assert.equal(C.groupDigits(a), b);
+  assert.equal(C.asKopecks(C.groupDigits('999999999')), 99999999900);
+});

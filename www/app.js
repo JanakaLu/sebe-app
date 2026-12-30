@@ -366,6 +366,15 @@ const FORMS = {
 };
 
 app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) ACTIONS[el.dataset.act](el.dataset.arg, el); });
+app.addEventListener('input', e => {
+  const el = e.target;
+  if (el.inputMode !== 'decimal') return;
+  // Курсор остаётся после той же цифры, после которой стоял.
+  let n = el.value.slice(0, el.selectionStart).replace(/[^\d.,]/g, '').length, i = 0;
+  el.value = C.groupDigits(el.value);
+  while (n > 0 && i < el.value.length) if (el.value[i++] !== ' ') n--;
+  el.setSelectionRange(i, i);
+});
 app.addEventListener('submit', e => { e.preventDefault(); const f = e.target; FORMS[f.dataset.form](f.v?.value ?? '', f); });
 app.addEventListener('change', async e => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
