@@ -27,7 +27,7 @@ h2{font-size:18px;font-weight:600;margin:24px 0 10px}h3{font-size:17px;font-weig
 .plus{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font:400 26px/1 Onest;cursor:pointer}
 .goal{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr auto;gap:8px 12px;width:100%;min-height:112px;align-content:center;text-align:left;background:var(--card);border:0;border-radius:24px;margin:0 0 12px;padding:18px 20px;color:inherit;font:inherit;cursor:pointer}
 .goal>*{position:relative}.goal>.fill{position:absolute;left:0;top:0;bottom:0;background:#DCDCD8}.goal.t1>.fill{background:#E5E5E2}.goal.t2>.fill{background:#ECECEA}
-.goal .name{display:flex;gap:10px;align-items:center;font-weight:600;font-size:17px;overflow-wrap:anywhere}.obj{display:block;flex:none;mix-blend-mode:multiply}.name .obj{width:68px;height:68px;margin:-8px -2px -8px -8px}
+.goal .name{display:flex;gap:10px;align-items:center;font-weight:600;font-size:17px;overflow-wrap:anywhere}.obj{display:block;flex:none;filter:drop-shadow(0 4px 5px rgba(0,0,0,.30))}.name .obj{width:68px;height:68px;margin:-8px -2px -8px -8px}
 .goal .pct{font-size:24px;font-weight:600}.goal .sum,.goal .today{grid-column:1/-1;font-size:15px}.goal .today{font-size:13px;margin-top:-6px}
 .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
 .badge .obj{width:180px;height:180px;margin:0 auto}

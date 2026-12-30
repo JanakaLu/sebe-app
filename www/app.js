@@ -41,7 +41,7 @@ const ICONS = {
   goal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>', bars: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   gear: '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
 };
-const icon = g => `<img class="obj" src="art/${C.picture(g)}.jpg" alt="">`;
+const icon = g => `<img class="obj" src="art/${C.picture(g)}.png" alt="">`;
 const brand = '<p class="brand">Сначала себе</p>';
 // Карточка заполняется слева направо по мере накопления.
 const goalRow = (g, i) => `<button type="button" class="goal t${i % 3}" data-act="open" data-arg="${g.id}"><i class="fill" style="width:${C.percent(g)}%"></i><span class="name">${icon(g)}<span>${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</span></span><b class="pct">${C.percent(g)}%</b><span class="sum">${C.currency(g.balance)} из ${C.currency(g.target)}</span>${state.deposits.some(d => d.goalId === g.id && d.day === C.dayOf()) ? `<span class="today">Сегодня +${C.currency(state.deposits.filter(d => d.goalId === g.id && d.day === C.dayOf()).reduce((a, d) => a + d.amount, 0))}</span>` : ''}</button>`;
