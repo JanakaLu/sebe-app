@@ -36,6 +36,8 @@ const btn = (label, act, kind = 'primary', arg = '') => `<button type="button" c
 const chip = (label, act, arg) => btn(label, act, 'chip', arg);
 const title = (t, sub = '') => `<h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}`;
 const back = (to, arg = '') => `<button type="button" class="back" data-act="go" data-arg="${to}" data-id="${arg}">‹ Назад</button>`;
+const art = n => `<img class="art" src="art/${n}.jpg" alt="">`;
+const brand = '<p class="brand">Сначала себе</p>';
 const bar = g => `<div class="bar" role="progressbar" aria-valuenow="${C.percent(g)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${C.percent(g)}%"></i></div>`;
 const form = (act, label, placeholder, cta, mode = 'decimal', value = '') => `<form data-form="${act}">
   <label>${label}<input name="v" inputmode="${mode}" placeholder="${placeholder}" value="${esc(value)}" autocomplete="off" maxlength="60" required></label>
@@ -59,20 +61,24 @@ function calendar(now = new Date()) {
 }
 
 const SCREENS = {
-  welcome: () => `<div class="hero"><img src="icon-192.png" alt="" width="72" height="72"><p class="word">sebe</p></div>
+  welcome: () => `${brand}${art('path')}
     ${title('Сначала себе', 'Помогаю не забывать откладывать деньги себе: сначала себе, потом всё остальное.')}
     <ul class="how"><li>Вы ставите цель и решаете, сколько и как часто откладывать.</li><li>Переводите деньги сами — на отдельный счёт или в копилку в своём банке.</li><li>Приложение напоминает, записывает взносы и показывает, сколько осталось.</li></ul>
     <p class="note">Банк и данные карты не нужны. Цели и взносы хранятся только на этом устройстве. ${C.DISCLAIMER}</p>
     ${btn('Начать', 'start')}`,
 
-  newGoal: () => `${state.goals.length ? back('goals') : ''}${title('На что будем копить?', 'Выберите или напишите свою цель.')}
-    <div class="chips">${C.TEMPLATES.map(t => chip(t, 'template', t)).join('')}</div>
-    ${form('goalName', 'Своя цель', 'До 60 символов', 'Дальше', 'text')}`,
+  newGoal: () => {
+    const used = C.ownGoals(state).length;
+    return `${state.goals.length ? back('goals') : ''}${title('На что будем копить?', 'Назовите свой проект или выберите готовую цель.')}
+    <section class="own"><h2>Мой проект</h2><p class="sub">Занято ${used} из ${C.OWN_LIMIT}</p>
+    ${used < C.OWN_LIMIT ? form('goalName', 'Как называется проект?', 'Например, своя студия', 'Дальше', 'text') : '<p class="sub">Все пять мест заняты. Чтобы добавить новый, удалите один из проектов или выберите готовую цель.</p>'}</section>
+    <h2>Готовые цели</h2><div class="tiles">${C.TEMPLATES.map(t => `<button type="button" data-act="template" data-arg="${t}"><img src="art/${C.picture({ name: t })}.jpg" alt=""><span>${t}</span></button>`).join('')}</div>`;
+  },
 
   target: () => `${back('newGoal')}${title(`Сколько нужно накопить?`, `«${esc(view.goalName)}»${view.goalName === 'Подушка безопасности' ? '. Подсказка: подушка — это ваши обязательные расходы за 3 месяца: жильё, еда, транспорт, кредиты, связь.' : ''}`)}
     ${form('target', 'Сумма цели, ₽', '50 000', 'Создать цель')}`,
 
-  plan: () => `${view.edit ? back('goal', view.id) : ''}${title('Сколько вам удобно откладывать?', 'Даже небольшая сумма работает, если откладывать регулярно.')}
+  plan: () => `${view.edit ? back('goal', view.id) : ''}${art('plan')}${title('Сколько вам удобно откладывать?', 'Даже небольшая сумма работает, если откладывать регулярно.')}
     <div class="chips">${C.PLAN_OPTIONS.map((p, i) => chip(p[0], 'planOption', i)).join('')}${chip('Когда получится', 'planAny')}</div>
     <form data-form="plan"><label>Другая сумма, ₽<input name="v" inputmode="decimal" placeholder="2 000" autocomplete="off" required></label>
     <fieldset><legend>Как часто</legend><label class="radio"><input type="radio" name="freq" value="weekly" checked> Каждую неделю</label><label class="radio"><input type="radio" name="freq" value="monthly"> Раз в месяц</label></fieldset>
@@ -81,7 +87,7 @@ const SCREENS = {
   reminder: () => {
     const r = view.draft;
     const opt = (k, v, label, on) => `<button type="button" class="btn chip ${on ? 'on' : ''}" data-act="draft" data-arg="${k}:${v}" aria-pressed="${on}">${label}</button>`;
-    return `${view.onboarding ? '' : back('settings')}${title('Когда напоминать?', view.onboarding ? 'Время — по часам вашего телефона.' : (state.reminder ? 'Сейчас: ' + C.scheduleText(state.reminder) + '.' : 'Сейчас выключены.'))}
+    return `${view.onboarding ? '' : back('settings')}${art('envelope')}${title('Когда напоминать?', view.onboarding ? 'Время — по часам вашего телефона.' : (state.reminder ? 'Сейчас: ' + C.scheduleText(state.reminder) + '.' : 'Сейчас выключены.'))}
     <div class="chips">${opt('freq', 'daily', 'Каждый день', r.freq === 'daily')}${opt('freq', 'weekly', 'Раз в неделю', r.freq === 'weekly')}${opt('freq', 'monthly', 'Раз в месяц', r.freq === 'monthly')}</div>
     ${r.freq === 'weekly' ? `<h2>День недели</h2><div class="chips">${C.WEEKDAYS.map((d, i) => opt('weekday', i + 1, d, r.weekday === i + 1)).join('')}</div>` : ''}
     <form data-form="reminder">
@@ -103,12 +109,13 @@ const SCREENS = {
     const total = state.goals.reduce((a, g) => a + g.balance, 0);
     if (!state.goals.length) return `${title('Пока нет целей', 'Начнём с одной?')}${btn('Создать первую цель', 'go', 'primary', 'newGoal')}${tabs('goals')}`;
     const due = C.dueToday(state);
-    return `<header><p class="word small">sebe</p><p class="sub">Всего отложено</p><p class="big">${C.currency(total)}</p></header>
+    return `<header>${brand}<p class="sub">Всего отложено</p><p class="big">${C.currency(total)}</p></header>
     ${due ? `<section class="due"><p>${C.quip()}</p><p class="sub">Отложили себе? Если да — запишите взнос. Если нет — ничего страшного.</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Сегодня пропускаю', 'skip', 'text')}</section>` : ''}
-    ${calendar()}
-    ${state.goals.map(g => `<button type="button" class="goal" data-act="open" data-arg="${g.id}"><span class="name">${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</span><span class="pct">${C.percent(g)}%</span>${bar(g)}<span class="sub">${C.currency(g.balance)} из ${C.currency(g.target)}</span></button>`).join('')}
+    <h2>Мои проекты и цели</h2>
+    ${state.goals.map(g => `<button type="button" class="goal" data-act="open" data-arg="${g.id}"><img src="art/${C.picture(g)}.jpg" alt=""><span class="name">${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</span><span class="pct">${C.percent(g)}%</span>${bar(g)}<span class="sub">${C.currency(g.balance)} из ${C.currency(g.target)}</span></button>`).join('')}
     ${C.activeGoals(state).length ? btn('Записать взнос', 'deposit', 'primary', '') : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
-    ${btn('Добавить цель', 'go', 'secondary', 'newGoal')}${tabs('goals')}`;
+    ${btn('Добавить проект или цель', 'go', 'secondary', 'newGoal')}
+    ${calendar()}${tabs('goals')}`;
   },
 
   pick: () => `${back('goals')}${title('Куда записать взнос?')}${C.activeGoals(state).map(g => btn(`${esc(g.name)} · ${C.percent(g)}%`, 'deposit', 'secondary', g.id)).join('')}`,
@@ -128,7 +135,7 @@ const SCREENS = {
 
   done: () => {
     const g = C.goalById(state, view.id);
-    return `${title(`Ещё ${C.currency(view.amount)} отправились вам`, 'а не кому-нибудь другому.')}
+    return `${art('coffee')}${title(`Ещё ${C.currency(view.amount)} отправились вам`, 'а не кому-нибудь другому.')}
     <p class="cheer">${g.status === 'completed' ? 'Цель достигнута. Поздравляю!' : view.milestone || 'Маркетплейсы переживут.'}</p>
     ${goalCard(g)}${btn('Готово', 'go', 'primary', 'goals')}${btn('Отменить последний взнос', 'undo', 'text')}`;
   },
@@ -137,13 +144,19 @@ const SCREENS = {
     const g = C.goalById(state, view.id);
     const list = state.deposits.filter(d => d.goalId === g.id).reverse();
     const undo = C.undoable(state);
-    return `${back('goals')}${title(esc(g.name), g.status === 'completed' ? 'Цель достигнута' : 'План: ' + C.planText(g))}
+    return `${back('goals')}<img class="art" src="art/${C.picture(g)}.jpg" alt="">${title(esc(g.name), g.status === 'completed' ? 'Цель достигнута' : 'План: ' + C.planText(g))}
     ${goalCard(g)}${C.projection(g) ? `<p class="note">${C.projection(g)}</p>` : ''}
     ${g.status === 'active' ? btn('Записать взнос', 'deposit', 'primary', g.id) + btn('Настроить план', 'editPlan', 'secondary', g.id) : ''}
+    ${btn('Изменить название', 'go', 'secondary', 'rename')}
     ${btn('Изменить сумму цели', 'go', 'secondary', 'editTarget')}
     <h2>Взносы</h2>${list.length ? `<ul class="list">${list.map(d => `<li><span>${d.day.split('-').reverse().join('.')}</span><b>${C.currency(d.amount)}</b></li>`).join('')}</ul>` : '<p class="sub">Взносов в эту цель пока нет.</p>'}
     ${undo && undo.goalId === g.id ? btn('Отменить последний взнос', 'undo', 'text') : ''}
     ${btn('Удалить цель', 'go', 'danger', 'deleteGoal')}`;
+  },
+
+  rename: () => {
+    const g = C.goalById(state, view.id);
+    return `${back('goal', g.id)}${title('Как назвать?')}${form('rename', 'Название', 'До 60 символов', 'Сохранить', 'text', g.name)}`;
   },
 
   editTarget: () => {
@@ -160,7 +173,7 @@ const SCREENS = {
   progress: () => {
     const months = C.monthly(state), max = Math.max(...months.map(m => m.sum));
     const total = state.goals.reduce((a, g) => a + g.balance, 0), streak = C.streakWeeks(state);
-    return `${title('Ваш прогресс')}<p class="big">${C.currency(total)}</p>
+    return `${art('notebook')}${title('Ваш прогресс')}<p class="big">${C.currency(total)}</p>
     ${streak >= 2 ? `<p class="cheer">Серия: ${streak} ${C.weeksWord(streak)} подряд со взносом</p>` : ''}
     <h2>Взносы по месяцам</h2>${max ? `<ul class="chart">${months.map(m => `<li><span>${m.label}</span><i style="--w:${m.sum / max}"></i><b>${m.sum ? C.currency(m.sum) : '—'}</b></li>`).join('')}</ul>` : `<p class="sub">${total ? 'За последние шесть месяцев взносов не было.' : 'После первого взноса здесь появится график.'}</p>`}
     ${state.goals.map(g => {
@@ -279,7 +292,13 @@ const FORMS = {
   target: v => {
     const t = C.asKopecks(v);
     if (!t) return fail('Напишите сумму в рублях, например 50 000.');
-    const g = C.addGoal(state, view.goalName, t); save(); go('plan', { id: g.id });
+    let g;
+    try { g = C.addGoal(state, view.goalName, t); } catch (e) { return fail(e.message); }
+    save(); go('plan', { id: g.id });
+  },
+  rename: v => {
+    try { C.renameGoal(state, view.id, v); } catch (e) { return fail(e.message); }
+    save(); go('goal', { id: view.id });
   },
   editTarget: v => {
     const t = C.asKopecks(v);

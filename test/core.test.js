@@ -64,3 +64,13 @@ test('уведомления: сегодня не напоминаем посл�
   s.reminder = { freq: 'monthly', days: [31], time: '09:00' };
   assert.deepEqual(C.upcoming(s, now, 2).map(C.dayOf), ['2027-01-31', '2027-02-28']);
 });
+
+test('не больше пяти своих проектов, у каждого своя картинка', () => {
+  const s = C.emptyState();
+  for (let i = 1; i <= 5; i++) C.addGoal(s, 'Проект ' + i, 100);
+  assert.equal(new Set(s.goals.map(C.picture)).size, 5);
+  assert.throws(() => C.addGoal(s, 'Шестой', 100), /не больше 5/);
+  const g = C.addGoal(s, 'Отпуск', 100);
+  assert.throws(() => C.renameGoal(s, g.id, 'Шестой'), /не больше 5/);
+  C.renameGoal(s, 1, 'моя студия'); assert.equal(s.goals[0].name, 'Моя студия');
+});

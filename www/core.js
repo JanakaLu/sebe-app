@@ -1,5 +1,12 @@
 // Правила бота «Сначала себе» v5.1.1, перенесённые без сервера. Деньги — целые копейки.
-export const TEMPLATES = ['Подушка безопасности', 'Отпуск', 'Крупная покупка', 'Первоначальный взнос', 'Обучение', 'Подарок', 'Свой проект'];
+export const TEMPLATES = ['Подушка безопасности', 'Отпуск', 'Крупная покупка', 'Первоначальный взнос', 'Обучение', 'Подарок'];
+export const OWN_LIMIT = 5;
+const PICTURES = { 'Подушка безопасности': 'jar', 'Отпуск': 'path', 'Крупная покупка': 'basket', 'Первоначальный взнос': 'envelope', 'Обучение': 'notebook', 'Подарок': 'gift' };
+const OWN_PICTURES = ['plan', 'coffee', 'envelope', 'notebook', 'jar'];
+// Свой проект — всё, что названо не по шаблону.
+export const ownGoals = s => s.goals.filter(g => !TEMPLATES.includes(g.name));
+// Только известные имена картинок: данные могли прийти из файла копии.
+export const picture = g => PICTURES[g.name] || (OWN_PICTURES.includes(g.art) ? g.art : 'plan');
 export const PLAN_OPTIONS = [['500 ₽ в неделю', 50000, 'weekly'], ['1 000 ₽ в неделю', 100000, 'weekly'], ['3 000 ₽ в месяц', 300000, 'monthly'], ['5 000 ₽ в месяц', 500000, 'monthly']];
 export const WEEKDAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
 export const MONTH_DAYS = [1, 5, 10, 15, 20, 25];
@@ -31,9 +38,24 @@ const money = a => { if (!Number.isSafeInteger(a) || a <= 0 || a > MAX) throw ne
 export function addGoal(s, name, target) {
   const clean = String(name).trim().slice(0, 60);
   if (!clean) throw new Error('Нужно название');
-  const g = { id: s.nextId++, name: clean[0].toUpperCase() + clean.slice(1), target: money(target), balance: 0, status: 'active', planAmount: 0, planInterval: null };
+  const full = clean[0].toUpperCase() + clean.slice(1);
+  const own = !TEMPLATES.includes(full);
+  if (own && ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих проектов может быть не больше ${OWN_LIMIT}`);
+  const art = OWN_PICTURES.find(a => !ownGoals(s).some(g => g.art === a)) || 'plan';
+  const g = { id: s.nextId++, name: full, ...(own && { art }), target: money(target), balance: 0, status: 'active', planAmount: 0, planInterval: null };
   s.goals.push(g);
   return g;
+}
+export function renameGoal(s, id, name) {
+  const g = need(goalById(s, id));
+  const clean = String(name).trim().slice(0, 60);
+  if (!clean) throw new Error('Нужно название');
+  const full = clean[0].toUpperCase() + clean.slice(1);
+  if (TEMPLATES.includes(g.name) && !TEMPLATES.includes(full)) {
+    if (ownGoals(s).length >= OWN_LIMIT) throw new Error(`Своих проектов может быть не больше ${OWN_LIMIT}`);
+    g.art = OWN_PICTURES.find(a => !ownGoals(s).some(x => x.art === a)) || 'plan';
+  }
+  g.name = full;
 }
 export function setPlan(s, id, amount, interval) {
   const g = need(goalById(s, id));
