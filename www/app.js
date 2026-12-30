@@ -1,0 +1,320 @@
+import * as C from './core.js';
+
+const KEY = 'sebe-v1', app = document.getElementById('app');
+const native = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
+let memory = null, state = load(), view = { name: state.started ? 'goals' : 'welcome' };
+
+function load() {
+  try { const raw = localStorage.getItem(KEY); return raw ? C.parseBackup(raw) : C.emptyState(); }
+  catch { return C.emptyState(); }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ data: state })); memory = null; }
+  catch { memory = 'Браузер не даёт сохранять данные: после закрытия они пропадут.'; }
+  syncNotifications();
+}
+// В установленном приложении уведомления ставит сам телефон. В тексте нет целей и сумм.
+let queue = Promise.resolve();
+function syncNotifications() {
+  if (!native) return;
+  queue = queue.then(async () => {
+    const api = native.LocalNotifications;
+    const { notifications } = await api.getPending();
+    if (notifications.length) await api.cancel({ notifications });
+    const dates = C.upcoming(state);
+    if (!dates.length) return;
+    let { display } = await api.checkPermissions();
+    if (display !== 'granted') ({ display } = await api.requestPermissions());
+    if (display !== 'granted') return;
+    await api.schedule({ notifications: dates.map((at, i) => ({ id: i + 1, title: 'Отложили себе?', body: C.quip(at), schedule: { at, allowWhileIdle: true } })) });
+  }).catch(e => console.warn('notifications', e));
+}
+const esc = x => String(x).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const go = (name, extra = {}) => { view = { name, ...extra }; render(); scrollTo(0, 0); };
+
+const btn = (label, act, kind = 'primary', arg = '') => `<button type="button" class="btn ${kind}" data-act="${act}" data-arg="${esc(arg)}">${label}</button>`;
+const chip = (label, act, arg) => btn(label, act, 'chip', arg);
+const title = (t, sub = '') => `<h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}`;
+const back = (to, arg = '') => `<button type="button" class="back" data-act="go" data-arg="${to}" data-id="${arg}">‹ Назад</button>`;
+const bar = g => `<div class="bar" role="progressbar" aria-valuenow="${C.percent(g)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${C.percent(g)}%"></i></div>`;
+const form = (act, label, placeholder, cta, mode = 'decimal', value = '') => `<form data-form="${act}">
+  <label>${label}<input name="v" inputmode="${mode}" placeholder="${placeholder}" value="${esc(value)}" autocomplete="off" maxlength="60" required></label>
+  <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">${cta}</button></form>`;
+const tabs = on => `<nav class="tabs">${[['goals', 'Цели'], ['progress', 'Прогресс'], ['settings', 'Настройки']].map(([k, l]) => `<button type="button" data-act="go" data-arg="${k}" class="${on === k ? 'on' : ''}">${l}</button>`).join('')}</nav>`;
+const card = (now = new Date()) => String(Math.floor(now.getTime() / 86_400_000) % 14 + 1).padStart(2, '0');
+
+function calendar(now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const first = (new Date(y, m, 1).getDay() || 7) - 1, days = new Date(y, m + 1, 0).getDate();
+  const paid = new Set(state.deposits.map(d => d.day));
+  let cells = '<span></span>'.repeat(first);
+  for (let d = 1; d <= days; d++) {
+    const date = new Date(y, m, d), key = C.dayOf(date);
+    const planned = state.reminder && state.reminder.freq !== 'daily' && key >= C.dayOf(now) && C.reminderDay(state.reminder, date);
+    const cls = [paid.has(key) && 'paid', key === C.dayOf(now) && 'today', planned && 'planned'].filter(Boolean).join(' ');
+    cells += `<span class="${cls}"${paid.has(key) ? ' title="есть взнос"' : ''}>${d}</span>`;
+  }
+  const month = now.toLocaleDateString('ru-RU', { month: 'long' });
+  return `<section class="cal"><h2>${month[0].toUpperCase() + month.slice(1)} ${y}</h2><div class="week">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(x => `<b>${x}</b>`).join('')}</div><div class="days">${cells}</div></section>`;
+}
+
+const SCREENS = {
+  welcome: () => `<div class="hero"><img src="icon-192.png" alt="" width="72" height="72"><p class="word">sebe</p></div>
+    ${title('Сначала себе', 'Помогаю не забывать откладывать деньги себе: сначала себе, потом всё остальное.')}
+    <ul class="how"><li>Вы ставите цель и решаете, сколько и как часто откладывать.</li><li>Переводите деньги сами — на отдельный счёт или в копилку в своём банке.</li><li>Приложение напоминает, записывает взносы и показывает, сколько осталось.</li></ul>
+    <p class="note">Банк и данные карты не нужны. Цели и взносы хранятся только на этом устройстве. ${C.DISCLAIMER}</p>
+    ${btn('Начать', 'start')}`,
+
+  newGoal: () => `${state.goals.length ? back('goals') : ''}${title('На что будем копить?', 'Выберите или напишите свою цель.')}
+    <div class="chips">${C.TEMPLATES.map(t => chip(t, 'template', t)).join('')}</div>
+    ${form('goalName', 'Своя цель', 'До 60 символов', 'Дальше', 'text')}`,
+
+  target: () => `${back('newGoal')}${title(`Сколько нужно накопить?`, `«${esc(view.goalName)}»${view.goalName === 'Подушка безопасности' ? '. Подсказка: подушка — это ваши обязательные расходы за 3 месяца: жильё, еда, транспорт, кредиты, связь.' : ''}`)}
+    ${form('target', 'Сумма цели, ₽', '50 000', 'Создать цель')}`,
+
+  plan: () => `${view.edit ? back('goal', view.id) : ''}${title('Сколько вам удобно откладывать?', 'Даже небольшая сумма работает, если откладывать регулярно.')}
+    <div class="chips">${C.PLAN_OPTIONS.map((p, i) => chip(p[0], 'planOption', i)).join('')}${chip('Когда получится', 'planAny')}</div>
+    <form data-form="plan"><label>Другая сумма, ₽<input name="v" inputmode="decimal" placeholder="2 000" autocomplete="off" required></label>
+    <fieldset><legend>Как часто</legend><label class="radio"><input type="radio" name="freq" value="weekly" checked> Каждую неделю</label><label class="radio"><input type="radio" name="freq" value="monthly"> Раз в месяц</label></fieldset>
+    <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Сохранить план</button></form>`,
+
+  reminder: () => {
+    const r = view.draft;
+    const opt = (k, v, label, on) => `<button type="button" class="btn chip ${on ? 'on' : ''}" data-act="draft" data-arg="${k}:${v}" aria-pressed="${on}">${label}</button>`;
+    return `${view.onboarding ? '' : back('settings')}${title('Когда напоминать?', view.onboarding ? 'Время — по часам вашего телефона.' : (state.reminder ? 'Сейчас: ' + C.scheduleText(state.reminder) + '.' : 'Сейчас выключены.'))}
+    <div class="chips">${opt('freq', 'daily', 'Каждый день', r.freq === 'daily')}${opt('freq', 'weekly', 'Раз в неделю', r.freq === 'weekly')}${opt('freq', 'monthly', 'Раз в месяц', r.freq === 'monthly')}</div>
+    ${r.freq === 'weekly' ? `<h2>День недели</h2><div class="chips">${C.WEEKDAYS.map((d, i) => opt('weekday', i + 1, d, r.weekday === i + 1)).join('')}</div>` : ''}
+    <form data-form="reminder">
+    ${r.freq === 'monthly' ? `<label>Числа месяца — можно несколько, аванс и зарплата<input name="days" value="${esc(r.daysText)}" placeholder="5 и 20" required></label>` : ''}
+    <label>Время<input type="time" name="time" value="${r.time}" required></label>
+    <p class="error" role="alert">${view.error || ''}</p><button class="btn primary">Напоминать</button></form>
+    ${btn(view.onboarding ? 'Не напоминать' : 'Выключить напоминания', 'noReminder', 'text')}`;
+  },
+
+  ready: () => {
+    const g = C.goalById(state, view.id);
+    return `${title('Цель создана', C.projection(g) || 'Без жёсткого графика — тоже ок. После первых взносов посчитаю, когда вы дойдёте до цели.')}
+    ${goalCard(g)}
+    <p class="note">${state.reminder ? 'Напомним ' + C.scheduleText(state.reminder) + '. ' : ''}Совет, который работает лучше любых напоминаний: настройте в своём банке автоперевод на отдельный счёт в день зарплаты. Тогда «сначала себе» будет происходить само.</p>
+    <p class="sub">Уже отложили сегодня?</p>${btn('Записать первый взнос', 'deposit', 'primary', g.id)}${btn('Позже', 'go', 'text', 'goals')}`;
+  },
+
+  goals: () => {
+    const total = state.goals.reduce((a, g) => a + g.balance, 0);
+    if (!state.goals.length) return `${title('Пока нет целей', 'Начнём с одной?')}${btn('Создать первую цель', 'go', 'primary', 'newGoal')}${tabs('goals')}`;
+    const due = C.dueToday(state);
+    return `<header><p class="word small">sebe</p><p class="sub">Всего отложено</p><p class="big">${C.currency(total)}</p></header>
+    ${due ? `<section class="due"><p>${C.quip()}</p><p class="sub">Отложили себе? Если да — запишите взнос. Если нет — ничего страшного.</p>${btn('Записать взнос', 'deposit', 'primary', '')}${btn('Сегодня пропускаю', 'skip', 'text')}</section>` : ''}
+    ${calendar()}
+    ${state.goals.map(g => `<button type="button" class="goal" data-act="open" data-arg="${g.id}"><span class="name">${esc(g.name)}${g.status === 'completed' ? ' ✓' : ''}</span><span class="pct">${C.percent(g)}%</span>${bar(g)}<span class="sub">${C.currency(g.balance)} из ${C.currency(g.target)}</span></button>`).join('')}
+    ${C.activeGoals(state).length ? btn('Записать взнос', 'deposit', 'primary', '') : '<p class="sub">Все ваши цели достигнуты. Поставим следующую?</p>'}
+    ${btn('Добавить цель', 'go', 'secondary', 'newGoal')}${tabs('goals')}`;
+  },
+
+  pick: () => `${back('goals')}${title('Куда записать взнос?')}${C.activeGoals(state).map(g => btn(`${esc(g.name)} · ${C.percent(g)}%`, 'deposit', 'secondary', g.id)).join('')}`,
+
+  amount: () => {
+    const g = C.goalById(state, view.id);
+    return `${back('goals')}${title('Сколько вы перевели себе?', `Взнос в «${esc(g.name)}».`)}
+    ${g.planAmount ? btn(`${C.currency(g.planAmount)} — по плану`, 'confirm', 'secondary', g.planAmount) : ''}
+    ${form('amount', 'Сумма, ₽', '300', 'Дальше')}${btn('Позже', 'go', 'text', 'goals')}`;
+  },
+
+  confirm: () => {
+    const g = C.goalById(state, view.id);
+    return `${title(`Записать ${C.currency(view.amount)}?`, `В цель «${esc(g.name)}». Подтвердите, если уже перевели деньги себе.`)}
+    ${btn('Подтвердить взнос', 'save')}${btn('Изменить сумму', 'deposit', 'secondary', g.id)}${btn('Позже', 'go', 'text', 'goals')}`;
+  },
+
+  done: () => {
+    const g = C.goalById(state, view.id);
+    return `${title(`Ещё ${C.currency(view.amount)} отправились вам`, 'а не кому-нибудь другому.')}
+    <p class="cheer">${g.status === 'completed' ? 'Цель достигнута. Поздравляю!' : view.milestone || 'Маркетплейсы переживут.'}</p>
+    ${goalCard(g)}${btn('Готово', 'go', 'primary', 'goals')}${btn('Отменить последний взнос', 'undo', 'text')}`;
+  },
+
+  goal: () => {
+    const g = C.goalById(state, view.id);
+    const list = state.deposits.filter(d => d.goalId === g.id).reverse();
+    const undo = C.undoable(state);
+    return `${back('goals')}${title(esc(g.name), g.status === 'completed' ? 'Цель достигнута' : 'План: ' + C.planText(g))}
+    ${goalCard(g)}${C.projection(g) ? `<p class="note">${C.projection(g)}</p>` : ''}
+    ${g.status === 'active' ? btn('Записать взнос', 'deposit', 'primary', g.id) + btn('Настроить план', 'editPlan', 'secondary', g.id) : ''}
+    ${btn('Изменить сумму цели', 'go', 'secondary', 'editTarget')}
+    <h2>Взносы</h2>${list.length ? `<ul class="list">${list.map(d => `<li><span>${d.day.split('-').reverse().join('.')}</span><b>${C.currency(d.amount)}</b></li>`).join('')}</ul>` : '<p class="sub">Взносов в эту цель пока нет.</p>'}
+    ${undo && undo.goalId === g.id ? btn('Отменить последний взнос', 'undo', 'text') : ''}
+    ${btn('Удалить цель', 'go', 'danger', 'deleteGoal')}`;
+  },
+
+  editTarget: () => {
+    const g = C.goalById(state, view.id);
+    return `${back('goal', g.id)}${title('Новая сумма цели', `Сейчас «${esc(g.name)}» — ${C.currency(g.target)}.`)}${form('editTarget', 'Сумма, ₽', '50 000', 'Сохранить')}`;
+  },
+
+  deleteGoal: () => {
+    const g = C.goalById(state, view.id);
+    return `${title('Удалить цель?', `«${esc(g.name)}» и все её взносы (${C.currency(g.balance)}). Это нельзя отменить. Сами деньги остаются у вас — удалится только запись в приложении.`)}
+    ${btn('Да, удалить цель', 'doDeleteGoal', 'danger', g.id)}${btn('Оставить', 'open', 'primary', g.id)}`;
+  },
+
+  progress: () => {
+    const months = C.monthly(state), max = Math.max(...months.map(m => m.sum));
+    const total = state.goals.reduce((a, g) => a + g.balance, 0), streak = C.streakWeeks(state);
+    return `${title('Ваш прогресс')}<p class="big">${C.currency(total)}</p>
+    ${streak >= 2 ? `<p class="cheer">Серия: ${streak} ${C.weeksWord(streak)} подряд со взносом</p>` : ''}
+    <h2>Взносы по месяцам</h2>${max ? `<ul class="chart">${months.map(m => `<li><span>${m.label}</span><i style="--w:${m.sum / max}"></i><b>${m.sum ? C.currency(m.sum) : '—'}</b></li>`).join('')}</ul>` : `<p class="sub">${total ? 'За последние шесть месяцев взносов не было.' : 'После первого взноса здесь появится график.'}</p>`}
+    ${state.goals.map(g => {
+      const pace = C.weeklyPace(state, g.id);
+      const has = state.deposits.some(d => d.goalId === g.id);
+      const note = g.status === 'completed' ? 'Цель достигнута' : pace ? `Темп: около ${C.currency(pace)} в неделю. ${C.forecast(g, pace)}` : has ? 'За последние 8 недель новых взносов не было.' : 'Взносов в эту цель пока нет.';
+      return `<section class="pace"><h3>${esc(g.name)}</h3>${bar(g)}<p class="sub">${note}</p></section>`;
+    }).join('')}${tabs('progress')}`;
+  },
+
+  settings: () => `${title('Настройки')}
+    ${btn(`Напоминания: ${state.reminder ? C.scheduleText(state.reminder) : 'выключены'}`, 'editReminder', 'row')}
+    ${native ? '' : (state.reminder ? btn('Добавить напоминание в календарь телефона', 'ics', 'row') : '') + '<p class="note">Пока приложение открывается через браузер, оно не может само присылать уведомления, когда закрыто. Событие в календаре телефона это заменяет. Если изменили расписание, удалите старые события и добавьте заново.</p>'}
+    ${btn('Мысль дня', 'go', 'row', 'card')}
+    ${native ? '' : btn('Как установить на телефон', 'go', 'row', 'install')}
+    ${btn('Как пользоваться', 'go', 'row', 'help')}
+    ${btn('Мои данные', 'go', 'row', 'data')}${tabs('settings')}`,
+
+  card: () => `${back('settings')}<img class="card" src="cards/${card()}.jpg" alt="Мысль дня ${Number(card())} из 14">`,
+
+  install: () => `${back('settings')}${title('Как установить')}
+    <h2>iPhone</h2><p>Откройте адрес приложения в Safari, нажмите «Поделиться», затем «На экран „Домой“».</p>
+    <h2>Android</h2><p>Откройте адрес в Chrome, нажмите меню с тремя точками, затем «Установить приложение» или «Добавить на главный экран».</p>
+    <p class="note">Данные остаются на устройстве. Время от времени сохраняйте копию в разделе «Мои данные».</p>`,
+
+  help: () => `${back('settings')}${title('Как пользоваться')}
+    <p><b>Записать взнос</b> — перевели деньги себе, отметьте здесь. Ошиблись — в тот же день отмените последний взнос.</p>
+    <p><b>Цели</b> — можно вести несколько сразу, менять сумму и план, удалять.</p>
+    <p><b>Прогресс</b> — взносы по месяцам, ваш темп и когда вы дойдёте до цели.</p>
+    <p class="note">Приложение не видит ваш банк и не переводит деньги. Переводите их сами — лучше на отдельный счёт или в копилку. ${C.DISCLAIMER}</p>`,
+
+  data: () => `${back('settings')}${title('Мои данные', `Целей: ${state.goals.length}, взносов: ${state.deposits.length}. Всё хранится только на этом устройстве, без имени, телефона и банковских данных.`)}
+    ${btn('Сохранить копию в файл', 'export', 'secondary')}
+    <label class="btn secondary">Восстановить из файла<input type="file" id="file" accept=".json,application/json" hidden></label>
+    <p class="error" role="alert">${view.error || ''}</p>
+    ${btn('Удалить мои данные', 'go', 'danger', 'wipe')}`,
+
+  restore: () => `${title('Заменить данные?', `В копии целей: ${view.data.goals.length}, взносов: ${view.data.deposits.length}. Текущие данные на этом устройстве будут заменены.`)}
+    ${btn('Да, восстановить', 'doRestore')}${btn('Отмена', 'go', 'text', 'data')}`,
+
+  wipe: () => `${title('Удалить все данные?', 'Цели, взносы и настройки. Это нельзя отменить.')}${btn('Да, удалить всё', 'doWipe', 'danger')}${btn('Отмена', 'go', 'primary', 'data')}`,
+};
+
+function goalCard(g) {
+  return `<section class="summary"><p class="name">${esc(g.name)}</p><p class="big">${C.currency(g.balance)}</p><p class="sub">из ${C.currency(g.target)} · ${C.percent(g)}%</p>${bar(g)}<p class="sub">Осталось ${C.currency(Math.max(0, g.target - g.balance))}</p></section>`;
+}
+
+function render() {
+  app.innerHTML = (memory ? `<p class="error">${memory}</p>` : '') + SCREENS[view.name]();
+}
+
+async function download(name, text, type) {
+  if (native) {
+    const { uri } = await native.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+    return native.Share.share({ title: name, url: uri }).catch(() => {});
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const draftReminder = (freq) => {
+  const r = state.reminder;
+  return { freq: freq || r?.freq || 'daily', weekday: r?.weekday || 7, daysText: r?.days?.join(' и ') || '5 и 20', time: r?.time || '19:30' };
+};
+function afterPlan(id, edit) {
+  save();
+  if (edit) return go('goal', { id });
+  if (state.reminder) return go('ready', { id });
+  const g = C.goalById(state, id);
+  go('reminder', { id, onboarding: true, draft: draftReminder(g.planInterval === 'monthly' ? 'monthly' : 'weekly') });
+}
+const startDeposit = id => {
+  const active = C.activeGoals(state);
+  if (id) return go('amount', { id });
+  if (active.length === 1) return go('amount', { id: active[0].id });
+  go(active.length ? 'pick' : 'goals');
+};
+
+const ACTIONS = {
+  go: (arg, el) => go(arg, { id: Number(el.dataset.id) || view.id }),
+  start: () => { state.started = true; save(); navigator.storage?.persist?.(); go('newGoal'); },
+  template: name => go('target', { goalName: name }),
+  planOption: i => { const [, a, f] = C.PLAN_OPTIONS[i]; C.setPlan(state, view.id, a, f); afterPlan(view.id, view.edit); },
+  planAny: () => { C.setPlan(state, view.id, 0, 'anytime'); afterPlan(view.id, view.edit); },
+  editPlan: id => go('plan', { id: Number(id), edit: true }),
+  editReminder: () => go('reminder', { draft: draftReminder() }),
+  draft: arg => {
+    const [k, v] = arg.split(':');
+    const f = app.querySelector('form');
+    if (f?.days) view.draft.daysText = f.days.value;
+    if (f?.time) view.draft.time = f.time.value;
+    view.draft[k] = k === 'weekday' ? Number(v) : v;
+    view.error = ''; render();
+  },
+  noReminder: () => { state.reminder = null; save(); view.onboarding ? go('ready', { id: view.id }) : go('settings'); },
+  open: id => go('goal', { id: Number(id) }),
+  deposit: id => startDeposit(Number(id) || 0),
+  confirm: a => go('confirm', { id: view.id, amount: Number(a) }),
+  save: () => {
+    const { goal, milestone } = C.deposit(state, view.id, view.amount);
+    save(); go('done', { id: goal.id, amount: view.amount, milestone });
+  },
+  undo: () => { const last = C.undoLast(state); save(); last && C.goalById(state, last.goalId) ? go('goal', { id: last.goalId }) : go('goals'); },
+  skip: () => { state.skipDay = C.dayOf(); save(); render(); },
+  doDeleteGoal: id => { C.deleteGoal(state, Number(id)); save(); go('goals'); },
+  ics: () => download('snachala-sebe.ics', C.calendarFile(state.reminder), 'text/calendar'),
+  export: () => download(`sebe-kopiya-${C.dayOf()}.json`, JSON.stringify({ data: state }), 'application/json'),
+  doRestore: () => { state = view.data; state.started = true; save(); go('goals'); },
+  doWipe: () => { state = C.emptyState(); try { localStorage.removeItem(KEY); } catch {} syncNotifications(); go('welcome'); },
+};
+
+const fail = msg => { const p = app.querySelector('.error[role=alert]'); if (p) p.textContent = msg; };
+const FORMS = {
+  goalName: v => v.trim() ? go('target', { goalName: v.trim() }) : fail('Напишите название цели.'),
+  target: v => {
+    const t = C.asKopecks(v);
+    if (!t) return fail('Напишите сумму в рублях, например 50 000.');
+    const g = C.addGoal(state, view.goalName, t); save(); go('plan', { id: g.id });
+  },
+  editTarget: v => {
+    const t = C.asKopecks(v);
+    if (!t) return fail('Напишите сумму в рублях, например 50 000.');
+    C.setTarget(state, view.id, t); save(); go('goal', { id: view.id });
+  },
+  amount: v => {
+    const a = C.asKopecks(v);
+    if (!a) return fail('Введите положительную сумму в рублях. Например, 300 или 300,50.');
+    go('confirm', { id: view.id, amount: a });
+  },
+  plan: (v, f) => {
+    const a = C.asKopecks(v);
+    if (!a) return fail('Напишите сумму в рублях, например 2 000.');
+    C.setPlan(state, view.id, a, f.freq.value); afterPlan(view.id, view.edit);
+  },
+  reminder: (_, f) => {
+    const d = view.draft, r = { freq: d.freq, time: f.time.value };
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)) return fail('Выберите время.');
+    if (r.freq === 'weekly') r.weekday = d.weekday;
+    if (r.freq === 'monthly') { r.days = C.parseMonthDays(f.days.value); if (!r.days) return fail('Напишите число от 1 до 31. Можно несколько: «5 и 20».'); }
+    state.reminder = r; save();
+    view.onboarding ? go('ready', { id: view.id }) : go('settings');
+  },
+};
+
+app.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) ACTIONS[el.dataset.act](el.dataset.arg, el); });
+app.addEventListener('submit', e => { e.preventDefault(); const f = e.target; FORMS[f.dataset.form](f.v?.value ?? '', f); });
+app.addEventListener('change', async e => {
+  if (e.target.id !== 'file' || !e.target.files[0]) return;
+  try { go('restore', { data: C.parseBackup(await e.target.files[0].text()) }); }
+  catch { view.error = 'Не получилось прочитать копию. Текущие данные не изменились.'; render(); }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && view.name === 'goals') render(); });
+render();
+syncNotifications();
+native?.App.addListener('backButton', () => ['goals', 'welcome'].includes(view.name) ? native.App.exitApp() : go(state.goals.length ? 'goals' : 'newGoal'));
+if ('serviceWorker' in navigator && !native && !window.NO_SW) navigator.serviceWorker.register('sw.js').catch(() => {});
